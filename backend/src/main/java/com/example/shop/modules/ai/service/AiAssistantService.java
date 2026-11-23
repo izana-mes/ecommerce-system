@@ -1,5 +1,6 @@
 package com.example.shop.modules.ai.service;
 
+import com.example.shop.modules.ai.agent.dto.AgentContext;
 import com.example.shop.modules.ai.dto.*;
 import com.example.shop.modules.ai.provider.*;
 import com.example.shop.modules.chatbot.entity.ChatbotConversation;
@@ -71,6 +72,16 @@ public class AiAssistantService {
         if (ragContext.groundedContextPrompt() != null && !ragContext.groundedContextPrompt().isBlank()) {
             systemBuilder.append("\n\n[GROUNDED VERIFIED DATABASE CONTEXT]:\n")
                          .append(ragContext.groundedContextPrompt());
+        }
+
+        AgentContext ctx = request.context();
+        if (ctx != null && ctx.currentPage() != null) {
+            systemBuilder.append("\n\n[USER CONTEXT]: Currently on page '")
+                .append(sanitize(ctx.currentPage())).append("'");
+            if (ctx.entityType() != null)
+                systemBuilder.append(", viewing ").append(ctx.entityType())
+                    .append(" '").append(sanitize(ctx.entityName())).append("'");
+            systemBuilder.append(".");
         }
 
         conversationService.append(conversation, "user", question);
@@ -247,6 +258,10 @@ public class AiAssistantService {
 
     private AiProvider provider(String name) {
         return "groq".equalsIgnoreCase(name) ? groq : gemini;
+    }
+
+    private static String sanitize(String s) {
+        return s == null ? "" : s.replaceAll("[\\n\\r\"]", " ").substring(0, Math.min(s.length(), 120));
     }
 
     public static String roleFor(User user) {
