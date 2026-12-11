@@ -42,6 +42,17 @@ public final class ShipperDtos {
 
     @Data
     @Builder
+    public static class OrderItemDetail {
+        private String productId;
+        private String productName;
+        private Integer quantity;
+        private String size;
+        private BigDecimal unitPrice;
+        private BigDecimal lineTotal;
+    }
+
+    @Data
+    @Builder
     public static class OrderTrackingResponse {
         private Long orderId;
         private String orderNumber;
@@ -59,6 +70,7 @@ public final class ShipperDtos {
         private LocalDateTime deliveredAt;
         private LocalDateTime failedAt;
         private String failureReason;
+        private List<OrderItemDetail> items;
     }
 
     @Data
@@ -75,6 +87,7 @@ public final class ShipperDtos {
         private LocalDateTime pickedUpAt;
         private LocalDateTime deliveredAt;
         private LocalDateTime failedAt;
+        private List<OrderItemDetail> items;
     }
 
     @Data

@@ -39,8 +39,38 @@ public class ShipperFeatureController {
 
     @GetMapping("/orders/{orderId}/tracking")
     @PreAuthorize("hasAnyRole('ADMIN', 'EMPLOYEE', 'SHIPPER', 'USER')")
-    public ResponseEntity<ApiResponse<ShipperDtos.OrderTrackingResponse>> getOrderTracking(@PathVariable long orderId) {
-        return ResponseEntity.ok(ApiResponse.success(shipperRealtimeService.getOrderTracking(orderId)));
+    public ResponseEntity<ApiResponse<ShipperDtos.OrderTrackingResponse>> getOrderTracking(
+            @AuthenticationPrincipal User user,
+            @PathVariable long orderId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(shipperRealtimeService.getOrderTracking(user, orderId)));
+    }
+
+    @GetMapping("/orders/lookup")
+    @PreAuthorize("hasRole('SHIPPER')")
+    public ResponseEntity<ApiResponse<ShipperDtos.OrderTrackingResponse>> lookupOrder(
+            @AuthenticationPrincipal User user,
+            @RequestParam String query
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(shipperRealtimeService.lookupOrder(user, query)));
+    }
+
+    @GetMapping("/orders/available")
+    @PreAuthorize("hasRole('SHIPPER')")
+    public ResponseEntity<ApiResponse<List<ShipperDtos.AssignedOrderItem>>> listAvailableOrders(
+            @AuthenticationPrincipal User user,
+            @RequestParam(required = false) Integer limit
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(shipperRealtimeService.listAvailableOrders(user, limit)));
+    }
+
+    @PostMapping("/orders/{orderId}/claim")
+    @PreAuthorize("hasRole('SHIPPER')")
+    public ResponseEntity<ApiResponse<ShipperDtos.OrderTrackingResponse>> claimOrder(
+            @AuthenticationPrincipal User user,
+            @PathVariable long orderId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(shipperRealtimeService.claimOrder(user, orderId)));
     }
 
     @GetMapping("/orders")

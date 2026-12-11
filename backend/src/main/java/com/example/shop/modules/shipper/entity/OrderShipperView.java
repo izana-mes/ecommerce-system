@@ -18,11 +18,17 @@ public class OrderShipperView {
     @Column(name = "id")
     private Long id;
 
+    @Column(name = "user_id")
+    private UUID userId;
+
     @Column(name = "order_number")
     private String orderNumber;
 
     @Column(name = "order_status")
     private String orderStatus;
+
+    @Column(name = "payment_method")
+    private String paymentMethod;
 
     @Column(name = "shipper_user_id")
     private UUID shipperUserId;
@@ -71,4 +77,30 @@ public class OrderShipperView {
 
     @Column(name = "shipping_address_line1")
     private String shippingAddressLine1;
+
+    @Column(name = "shipping_address_line2")
+    private String shippingAddressLine2;
+
+    @Column(name = "shipping_city")
+    private String shippingCity;
+
+    @Column(name = "shipping_state")
+    private String shippingState;
+
+    @Column(name = "shipping_postal_code")
+    private String shippingPostalCode;
+
+    @Column(name = "shipping_country")
+    private String shippingCountry;
+
+    public String getFormattedShippingAddress() {
+        java.util.List<String> parts = new java.util.ArrayList<>();
+        if (shippingAddressLine1 != null && !shippingAddressLine1.isBlank()) parts.add(shippingAddressLine1.trim());
+        if (shippingAddressLine2 != null && !shippingAddressLine2.isBlank()) parts.add(shippingAddressLine2.trim());
+        if (shippingCity != null && !shippingCity.isBlank()) parts.add(shippingCity.trim());
+        if (shippingState != null && !shippingState.isBlank()) parts.add(shippingState.trim());
+        if (shippingPostalCode != null && !shippingPostalCode.isBlank()) parts.add(shippingPostalCode.trim());
+        if (shippingCountry != null && !shippingCountry.isBlank()) parts.add(shippingCountry.trim());
+        return String.join(", ", parts);
+    }
 }

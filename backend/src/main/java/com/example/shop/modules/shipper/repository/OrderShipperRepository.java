@@ -14,6 +14,8 @@ import java.util.UUID;
 
 public interface OrderShipperRepository extends JpaRepository<OrderShipperView, Long> {
 
+    Optional<OrderShipperView> findByOrderNumber(String orderNumber);
+
     @Query(value = """
             SELECT
                 COUNT(*) FILTER (WHERE delivered_at IS NOT NULL) AS completedCount,
@@ -60,7 +62,14 @@ public interface OrderShipperRepository extends JpaRepository<OrderShipperView, 
                 o.customer_first_name AS customerFirstName,
                 o.customer_last_name AS customerLastName,
                 o.customer_phone AS customerPhone,
-                o.shipping_address_line1 AS shippingAddressLine1
+                TRIM(CONCAT_WS(', ',
+                    NULLIF(o.shipping_address_line1, ''),
+                    NULLIF(o.shipping_address_line2, ''),
+                    NULLIF(o.shipping_city, ''),
+                    NULLIF(o.shipping_state, ''),
+                    NULLIF(o.shipping_postal_code, ''),
+                    NULLIF(o.shipping_country, '')
+                )) AS shippingAddressLine1
             FROM orders o
             WHERE o.shipper_user_id = :shipperUserId
               AND (:activeOnly = false OR o.order_status NOT IN ('completed', 'cancelled'))
@@ -70,4 +79,33 @@ public interface OrderShipperRepository extends JpaRepository<OrderShipperView, 
     List<ShipperOrderListProjection> listAssignedOrders(@Param("shipperUserId") UUID shipperUserId,
                                                        @Param("activeOnly") boolean activeOnly,
                                                        @Param("limitRows") int limitRows);
+
+    @Query(value = """
+            SELECT
+                o.id AS orderId,
+                o.order_number AS orderNumber,
+                o.order_status AS orderStatus,
+                o.shipper_user_id AS shipperUserId,
+                o.expected_delivery_at AS expectedDeliveryAt,
+                o.picked_up_at AS pickedUpAt,
+                o.delivered_at AS deliveredAt,
+                o.failed_at AS failedAt,
+                o.customer_first_name AS customerFirstName,
+                o.customer_last_name AS customerLastName,
+                o.customer_phone AS customerPhone,
+                TRIM(CONCAT_WS(', ',
+                    NULLIF(o.shipping_address_line1, ''),
+                    NULLIF(o.shipping_address_line2, ''),
+                    NULLIF(o.shipping_city, ''),
+                    NULLIF(o.shipping_state, ''),
+                    NULLIF(o.shipping_postal_code, ''),
+                    NULLIF(o.shipping_country, '')
+                )) AS shippingAddressLine1
+            FROM orders o
+            WHERE o.shipper_user_id IS NULL
+              AND LOWER(o.order_status) IN ('confirmed', 'processing', 'pending')
+            ORDER BY o.created_at DESC, o.id DESC
+            LIMIT :limitRows
+            """, nativeQuery = true)
+    List<ShipperOrderListProjection> listAvailableOrders(@Param("limitRows") int limitRows);
 }

@@ -1,6 +1,8 @@
 package com.example.shop.modules.shipper.service;
 
 import com.example.shop.common.exception.BusinessException;
+import com.example.shop.modules.messaging.order.OrderStatusChangedEvent;
+import com.example.shop.modules.messaging.order.OrderStatusChangedPublisher;
 import com.example.shop.modules.shipper.dto.ShipperDtos;
 import com.example.shop.modules.shipper.entity.*;
 import com.example.shop.modules.shipper.repository.*;
@@ -44,6 +46,7 @@ public class ShipperRealtimeService {
     private final ObjectMapper objectMapper;
     private final com.example.shop.modules.inventory.service.InventoryReservationService inventoryReservationService;
     private final JdbcTemplate jdbcTemplate;
+    private final org.springframework.beans.factory.ObjectProvider<OrderStatusChangedPublisher> orderStatusChangedPublisherProvider;
 
     @Transactional
     public ShipperDtos.LocationPayload updateLocation(User user, ShipperDtos.LocationUpdateRequest req, String source) {
@@ -99,12 +102,74 @@ public class ShipperRealtimeService {
 
     @Transactional(readOnly = true)
     public ShipperDtos.OrderTrackingResponse getOrderTracking(long orderId) {
+        return getOrderTracking(null, orderId);
+    }
+
+    @Transactional(readOnly = true)
+    public ShipperDtos.OrderTrackingResponse getOrderTracking(User user, long orderId) {
         OrderShipperView order = orderShipperRepository.findById(orderId)
                 .orElseThrow(() -> new BusinessException("Order not found", HttpStatus.NOT_FOUND));
 
+        if (user != null) {
+            boolean isStaffOrAdmin = user.getAuthorities() != null && user.getAuthorities().stream()
+                    .anyMatch(a -> a.getAuthority().contains("ADMIN") || a.getAuthority().contains("EMPLOYEE"));
+            if (!isStaffOrAdmin) {
+                boolean isShipper = user.getAuthorities() != null && user.getAuthorities().stream()
+                        .anyMatch(a -> a.getAuthority().contains("SHIPPER"));
+                if (isShipper) {
+                    if (order.getShipperUserId() != null && !order.getShipperUserId().equals(user.getId())) {
+                        throw new BusinessException("Order is assigned to another shipper", HttpStatus.FORBIDDEN);
+                    }
+                } else {
+                    // Customer / USER
+                    boolean emailMatch = StringUtils.hasText(order.getCustomerEmail())
+                            && order.getCustomerEmail().equalsIgnoreCase(user.getEmail());
+                    boolean userIdMatch = order.getUserId() != null && order.getUserId().equals(user.getId());
+                    if (!emailMatch && !userIdMatch) {
+                        throw new BusinessException("Access denied to order tracking", HttpStatus.FORBIDDEN);
+                    }
+                }
+            }
+        }
+
+        return mapTrackingResponse(order);
+    }
+
+    @Transactional(readOnly = true)
+    public ShipperDtos.OrderTrackingResponse lookupOrder(User user, String query) {
+        UUID shipperUserId = requireShipperUserId(user);
+        if (!StringUtils.hasText(query)) {
+            throw new BusinessException("Order number or ID is required", HttpStatus.BAD_REQUEST);
+        }
+
+        String trimmed = query.trim();
+        OrderShipperView order = null;
+        if (trimmed.matches("\\d+")) {
+            try {
+                order = orderShipperRepository.findById(Long.parseLong(trimmed)).orElse(null);
+            } catch (Exception ignored) {
+            }
+        }
+        if (order == null) {
+            order = orderShipperRepository.findByOrderNumber(trimmed)
+                    .orElseThrow(() -> new BusinessException("Order not found with number or ID: " + trimmed, HttpStatus.NOT_FOUND));
+        }
+
+        if (order.getShipperUserId() != null && !order.getShipperUserId().equals(shipperUserId)) {
+            throw new BusinessException("Order is assigned to another shipper", HttpStatus.FORBIDDEN);
+        }
+
+        return mapTrackingResponse(order);
+    }
+
+    private ShipperDtos.OrderTrackingResponse mapTrackingResponse(OrderShipperView order) {
         String firstName = order.getCustomerFirstName() == null ? "" : order.getCustomerFirstName().trim();
         String lastName = order.getCustomerLastName() == null ? "" : order.getCustomerLastName().trim();
         String customerName = (firstName + " " + lastName).trim();
+        String address = order.getFormattedShippingAddress();
+        if (!StringUtils.hasText(address)) {
+            address = order.getShippingAddressLine1();
+        }
 
         return ShipperDtos.OrderTrackingResponse.builder()
                 .orderId(order.getId())
@@ -113,7 +178,7 @@ public class ShipperRealtimeService {
                 .shipperUserId(order.getShipperUserId())
                 .customerName(customerName)
                 .customerPhone(order.getCustomerPhone())
-                .shippingAddress(order.getShippingAddressLine1())
+                .shippingAddress(address)
                 .deliveryLatitude(order.getDeliveryLatitude())
                 .deliveryLongitude(order.getDeliveryLongitude())
                 .deliveryLocationAccuracyMeters(order.getDeliveryLocationAccuracyMeters())
@@ -123,7 +188,33 @@ public class ShipperRealtimeService {
                 .deliveredAt(order.getDeliveredAt())
                 .failedAt(order.getFailedAt())
                 .failureReason(order.getFailureReason())
+                .items(loadOrderItems(order.getId()))
                 .build();
+    }
+
+    private List<ShipperDtos.OrderItemDetail> loadOrderItems(long orderId) {
+        try {
+            return jdbcTemplate.query(
+                    """
+                    SELECT product_id, product_name, quantity, sizes, unit_price, line_total
+                    FROM order_items
+                    WHERE order_id = ?
+                    ORDER BY id ASC
+                    """,
+                    (rs, rowNum) -> ShipperDtos.OrderItemDetail.builder()
+                            .productId(rs.getString("product_id"))
+                            .productName(rs.getString("product_name"))
+                            .quantity(rs.getInt("quantity"))
+                            .size(rs.getString("sizes"))
+                            .unitPrice(rs.getBigDecimal("unit_price"))
+                            .lineTotal(rs.getBigDecimal("line_total"))
+                            .build(),
+                    orderId
+            );
+        } catch (Exception ex) {
+            log.warn("Failed to query order items for order {}: {}", orderId, ex.getMessage());
+            return java.util.Collections.emptyList();
+        }
     }
 
     @Transactional(readOnly = true)
@@ -151,6 +242,72 @@ public class ShipperRealtimeService {
                         .build();
                 })
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<ShipperDtos.AssignedOrderItem> listAvailableOrders(User user, Integer limit) {
+        requireShipperUserId(user);
+        int limitEffective = limit == null ? 50 : Math.max(1, Math.min(200, limit));
+        return orderShipperRepository.listAvailableOrders(limitEffective).stream()
+                .map(row -> {
+                    String firstName = row.getCustomerFirstName() == null ? "" : row.getCustomerFirstName().trim();
+                    String lastName = row.getCustomerLastName() == null ? "" : row.getCustomerLastName().trim();
+                    String customerName = (firstName + " " + lastName).trim();
+
+                    return ShipperDtos.AssignedOrderItem.builder()
+                        .orderId(row.getOrderId())
+                        .orderNumber(row.getOrderNumber())
+                        .orderStatus(row.getOrderStatus())
+                        .shipperUserId(row.getShipperUserId())
+                        .customerName(customerName)
+                        .customerPhone(row.getCustomerPhone())
+                        .shippingAddress(row.getShippingAddressLine1())
+                        .expectedDeliveryAt(row.getExpectedDeliveryAt())
+                        .pickedUpAt(row.getPickedUpAt())
+                        .deliveredAt(row.getDeliveredAt())
+                        .failedAt(row.getFailedAt())
+                        .build();
+                })
+                .toList();
+    }
+
+    @Transactional
+    public ShipperDtos.OrderTrackingResponse claimOrder(User user, long orderId) {
+        UUID shipperUserId = requireShipperUserId(user);
+
+        int updated = jdbcTemplate.update(
+                """
+                UPDATE orders
+                SET shipper_user_id = ?,
+                    order_status = CASE WHEN LOWER(order_status) IN ('pending', 'confirmed') THEN 'processing' ELSE order_status END,
+                    updated_at = ?
+                WHERE id = ? AND (shipper_user_id IS NULL OR shipper_user_id = ?)
+                """,
+                shipperUserId,
+                LocalDateTime.now(),
+                orderId,
+                shipperUserId
+        );
+
+        if (updated == 0) {
+            throw new BusinessException("Order has already been claimed by another shipper or is no longer available", HttpStatus.CONFLICT);
+        }
+
+        OrderShipperView order = orderShipperRepository.findById(orderId)
+                .orElseThrow(() -> new BusinessException("Order not found", HttpStatus.NOT_FOUND));
+
+        orderStatusLogRepository.save(OrderStatusLog.builder()
+                .orderId(orderId)
+                .previousStatus(order.getOrderStatus())
+                .newStatus("CLAIMED")
+                .note("Claimed by shipper for delivery")
+                .changedBy(safeUserLabel(user))
+                .build());
+
+        broadcastOrderStatus(orderId, order.getOrderNumber(), order.getOrderStatus(), "CLAIMED", shipperUserId, order.getCustomerEmail());
+        publishStatusChangedEvent(order, "confirmed", "processing");
+
+        return mapTrackingResponse(order);
     }
 
     @Transactional
@@ -194,6 +351,37 @@ public class ShipperRealtimeService {
                 .changedBy(safeUserLabel(user))
                 .build());
 
+        // If order delivered and payment method is COD, record collection
+        if ("DELIVERED".equals(status)) {
+            try {
+                if (order.getOrderNumber() != null && !order.getOrderNumber().isBlank()) {
+                    jdbcTemplate.update(
+                            """
+                            UPDATE payments
+                            SET status = 'collected', updated_at = ?
+                            WHERE order_id IN (SELECT id FROM orders WHERE order_number = ? AND UPPER(payment_method) LIKE '%COD%')
+                              AND LOWER(status) = 'pending'
+                            """,
+                            java.time.LocalDateTime.now(),
+                            order.getOrderNumber()
+                    );
+                    jdbcTemplate.update(
+                            """
+                            UPDATE orders
+                            SET payment_status = 'collected', updated_at = ?
+                            WHERE order_number = ?
+                              AND UPPER(payment_method) LIKE '%COD%'
+                              AND LOWER(payment_status) = 'pending'
+                            """,
+                            java.time.LocalDateTime.now(),
+                            order.getOrderNumber()
+                    );
+                }
+            } catch (Exception ex) {
+                log.warn("Failed to record COD collection for delivered order {}: {}", order.getOrderNumber(), ex.getMessage());
+            }
+        }
+
         // If shipper reported delivery failed -> mark order cancelled and release inventory
         if ("FAILED".equals(status)) {
             try {
@@ -231,6 +419,29 @@ public class ShipperRealtimeService {
 
         // Broadcast the status change over STOMP so the frontend refreshes instantly.
         broadcastOrderStatus(orderId, order.getOrderNumber(), order.getOrderStatus(), status, shipperUserId, order.getCustomerEmail());
+        publishStatusChangedEvent(order, previousStatus, order.getOrderStatus());
+    }
+
+    private void publishStatusChangedEvent(OrderShipperView order, String oldStatus, String newStatus) {
+        try {
+            OrderStatusChangedPublisher publisher = orderStatusChangedPublisherProvider.getIfAvailable();
+            if (publisher != null) {
+                String firstName = order.getCustomerFirstName() == null ? "" : order.getCustomerFirstName().trim();
+                String lastName = order.getCustomerLastName() == null ? "" : order.getCustomerLastName().trim();
+                String customerName = (firstName + " " + lastName).trim();
+                publisher.publish(OrderStatusChangedEvent.builder()
+                        .orderId(order.getId())
+                        .orderNumber(order.getOrderNumber())
+                        .customerEmail(order.getCustomerEmail())
+                        .customerName(customerName)
+                        .oldStatus(oldStatus)
+                        .newStatus(newStatus)
+                        .changedAt(LocalDateTime.now())
+                        .build());
+            }
+        } catch (Exception ex) {
+            log.warn("Failed to publish OrderStatusChangedEvent for order {}: {}", order.getOrderNumber(), ex.getMessage());
+        }
     }
 
     @Transactional(readOnly = true)
