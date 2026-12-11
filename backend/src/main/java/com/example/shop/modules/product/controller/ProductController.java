@@ -296,9 +296,10 @@ public class ProductController {
     @PreAuthorize("hasAnyRole('ADMIN', 'EMPLOYEE', 'SUPPLIER', 'SELLER')")
     public ResponseEntity<ProductChangeRequestResponseDto> resubmitChangeRequest(
             @PathVariable("requestId") UUID requestId,
+            @RequestBody(required = false) ProductDto updatedPayload,
             @AuthenticationPrincipal User actor
     ) {
-        return ResponseEntity.ok(productChangeRequestService.resubmit(requestId, actor));
+        return ResponseEntity.ok(productChangeRequestService.resubmit(requestId, updatedPayload, actor));
     }
 
     private void requireInternalToken(String token) {

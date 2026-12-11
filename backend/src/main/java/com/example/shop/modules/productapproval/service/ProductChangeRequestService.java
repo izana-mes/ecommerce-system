@@ -169,6 +169,10 @@ public class ProductChangeRequestService {
      * Transitions back to PENDING, clearing the previous reviewer data.
      */
     public ProductChangeRequestResponseDto resubmit(UUID requestId, User requester) {
+        return resubmit(requestId, null, requester);
+    }
+
+    public ProductChangeRequestResponseDto resubmit(UUID requestId, ProductDto updatedPayload, User requester) {
         if (requester == null) {
             throw new BusinessException("Requester is required", HttpStatus.UNAUTHORIZED);
         }
@@ -183,6 +187,11 @@ public class ProductChangeRequestService {
                 || !request.getRequestedBy().getId().equals(requester.getId())) {
             throw new BusinessException("You are not the owner of this request", HttpStatus.FORBIDDEN);
         }
+
+        if (updatedPayload != null) {
+            request.setRequestPayload(toJson(updatedPayload));
+        }
+
         request.setStatus(ProductChangeRequestStatus.PENDING);
         request.setReviewedBy(null);
         request.setReviewerNote(null);
