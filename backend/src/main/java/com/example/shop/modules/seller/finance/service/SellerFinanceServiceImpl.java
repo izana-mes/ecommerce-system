@@ -105,6 +105,13 @@ public class SellerFinanceServiceImpl implements SellerFinanceService {
             return;
         }
 
+        if (transactionRepository.existsBySellerUserIdAndOrderNumberAndProductIdAndType(
+                sellerUserId, orderNumber, productId, SellerTransaction.TransactionType.ORDER_INCOME)) {
+            log.info("recordOrderIncome: idempotency check passed - order {} product {} already credited to seller {}",
+                    orderNumber, productId, sellerUserId);
+            return;
+        }
+
         BigDecimal commission = grossAmount
                 .multiply(commissionRate)
                 .setScale(2, RoundingMode.HALF_UP);
@@ -152,6 +159,13 @@ public class SellerFinanceServiceImpl implements SellerFinanceService {
     public void recordRefund(UUID sellerUserId, String orderNumber, BigDecimal amount) {
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             log.warn("recordRefund: non-positive amount {} for seller {}", amount, sellerUserId);
+            return;
+        }
+
+        if (transactionRepository.existsBySellerUserIdAndOrderNumberAndType(
+                sellerUserId, orderNumber, SellerTransaction.TransactionType.REFUND)) {
+            log.info("recordRefund: idempotency check passed - refund for order {} already debited from seller {}",
+                    orderNumber, sellerUserId);
             return;
         }
 

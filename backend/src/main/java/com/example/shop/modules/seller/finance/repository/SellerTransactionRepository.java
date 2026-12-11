@@ -18,4 +18,17 @@ public interface SellerTransactionRepository extends JpaRepository<SellerTransac
             SellerTransaction.TransactionType type,
             Pageable pageable
     );
+
+    boolean existsBySellerUserIdAndOrderNumberAndProductIdAndType(
+            UUID sellerUserId,
+            String orderNumber,
+            String productId,
+            SellerTransaction.TransactionType type
+    );
+
+    boolean existsBySellerUserIdAndOrderNumberAndType(
+            UUID sellerUserId,
+            String orderNumber,
+            SellerTransaction.TransactionType type
+    );
 }

@@ -16,4 +16,17 @@ public interface SupplierTransactionRepository extends JpaRepository<SupplierTra
             SupplierTransaction.TransactionType excludedType,
             Pageable pageable
     );
+
+    boolean existsBySupplierUserIdAndOrderNumberAndProductIdAndType(
+            UUID supplierUserId,
+            String orderNumber,
+            String productId,
+            SupplierTransaction.TransactionType type
+    );
+
+    boolean existsBySupplierUserIdAndOrderNumberAndType(
+            UUID supplierUserId,
+            String orderNumber,
+            SupplierTransaction.TransactionType type
+    );
 }

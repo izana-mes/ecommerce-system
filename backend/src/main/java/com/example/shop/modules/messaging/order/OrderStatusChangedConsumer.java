@@ -3,19 +3,25 @@ package com.example.shop.modules.messaging.order;
 import com.example.shop.common.mail.EmailService;
 import com.example.shop.common.mail.EmailTemplateService;
 import com.example.shop.config.ConditionalOnRabbitEnabled;
-import com.example.shop.modules.order.service.FulfillmentNotificationService;
 import com.example.shop.modules.notification.service.CustomerNotificationService;
+import com.example.shop.modules.order.service.FulfillmentNotificationService;
+import com.example.shop.modules.seller.finance.service.SellerFinanceService;
+import com.example.shop.modules.supplier.finance.service.SupplierFinanceService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
 
 @Component
 @RequiredArgsConstructor
@@ -28,6 +34,9 @@ public class OrderStatusChangedConsumer {
     private final FulfillmentNotificationService fulfillmentNotificationService;
     private final CustomerNotificationService customerNotificationService;
     private final ObjectProvider<StringRedisTemplate> redisTemplateProvider;
+    private final ObjectProvider<JdbcTemplate> jdbcTemplateProvider;
+    private final ObjectProvider<SellerFinanceService> sellerFinanceServiceProvider;
+    private final ObjectProvider<SupplierFinanceService> supplierFinanceServiceProvider;
 
     private static final Duration DEDUP_TTL = Duration.ofHours(24);
 
@@ -87,6 +96,13 @@ public class OrderStatusChangedConsumer {
         if ("paid".equals(newPaymentStatus) && !"paid".equals(safe(event.getOldPaymentStatus()).toLowerCase())) {
             customerNotificationService.createForEmail(event.getCustomerEmail(), "payment-paid:" + safe(event.getOrderNumber()),
                     "payment", "Payment confirmed", "Payment for order " + safe(event.getOrderNumber()) + " was successful.", "/orders");
+            settleOrderIncome(event.getOrderNumber());
+        } else if ("paid".equals(newStatus) && !"paid".equals(safe(event.getOldStatus()).toLowerCase())) {
+            settleOrderIncome(event.getOrderNumber());
+        } else if ("refunded".equals(newPaymentStatus) && !"refunded".equals(safe(event.getOldPaymentStatus()).toLowerCase())) {
+            settleOrderRefund(event.getOrderNumber());
+        } else if ("cancelled".equals(newStatus) && "paid".equalsIgnoreCase(safe(event.getOldPaymentStatus()))) {
+            settleOrderRefund(event.getOrderNumber());
         } else if ("failed".equals(newPaymentStatus) && !"failed".equals(safe(event.getOldPaymentStatus()).toLowerCase())) {
             customerNotificationService.createForEmail(event.getCustomerEmail(), "payment-failed:" + safe(event.getOrderNumber()),
                     "payment", "Payment failed", "Payment for order " + safe(event.getOrderNumber()) + " could not be completed.", "/orders");
@@ -208,5 +224,108 @@ public class OrderStatusChangedConsumer {
                 .replace(">", "&gt;")
                 .replace("\"", "&quot;")
                 .replace("'", "&#39;");
+    }
+
+    private void settleOrderIncome(String orderNumber) {
+        if (!StringUtils.hasText(orderNumber)) return;
+        JdbcTemplate jdbc = jdbcTemplateProvider.getIfAvailable();
+        SellerFinanceService sellerFinance = sellerFinanceServiceProvider.getIfAvailable();
+        SupplierFinanceService supplierFinance = supplierFinanceServiceProvider.getIfAvailable();
+        if (jdbc == null) return;
+
+        try {
+            List<Map<String, Object>> rows = jdbc.queryForList(
+                    """
+                    SELECT
+                        oi.product_id,
+                        COALESCE(oi.seller_user_id, p.seller_user_id) AS seller_user_id,
+                        COALESCE(oi.supplier_user_id, p.supplier_user_id) AS supplier_user_id,
+                        oi.line_total,
+                        COALESCE(oi.supplier_line_total, oi.line_total) AS supplier_line_total
+                    FROM order_items oi
+                    INNER JOIN orders o ON o.id = oi.order_id
+                    LEFT JOIN products p ON p.product_id = oi.product_id
+                    WHERE o.order_number = ?
+                    """,
+                    orderNumber
+            );
+
+            for (Map<String, Object> row : rows) {
+                String productId = Objects.toString(row.get("product_id"), "");
+                UUID sellerId = row.get("seller_user_id") != null ? (UUID) row.get("seller_user_id") : null;
+                UUID supplierId = row.get("supplier_user_id") != null ? (UUID) row.get("supplier_user_id") : null;
+                java.math.BigDecimal lineTotal = (java.math.BigDecimal) row.get("line_total");
+                java.math.BigDecimal supplierLineTotal = (java.math.BigDecimal) row.get("supplier_line_total");
+
+                if (sellerFinance != null && sellerId != null && lineTotal != null && lineTotal.compareTo(java.math.BigDecimal.ZERO) > 0) {
+                    try {
+                        sellerFinance.recordOrderIncome(sellerId, orderNumber, productId, lineTotal);
+                    } catch (Exception ex) {
+                        log.warn("Failed to settle seller income for order {} seller {}: {}", orderNumber, sellerId, ex.getMessage());
+                    }
+                }
+
+                if (supplierFinance != null && supplierId != null && supplierLineTotal != null && supplierLineTotal.compareTo(java.math.BigDecimal.ZERO) > 0) {
+                    try {
+                        supplierFinance.recordOrderIncome(supplierId, orderNumber, productId, supplierLineTotal);
+                    } catch (Exception ex) {
+                        log.warn("Failed to settle supplier income for order {} supplier {}: {}", orderNumber, supplierId, ex.getMessage());
+                    }
+                }
+            }
+        } catch (Exception ex) {
+            log.error("Failed to query order items for income settlement on order {}: {}", orderNumber, ex.getMessage());
+        }
+    }
+
+    private void settleOrderRefund(String orderNumber) {
+        if (!StringUtils.hasText(orderNumber)) return;
+        JdbcTemplate jdbc = jdbcTemplateProvider.getIfAvailable();
+        SellerFinanceService sellerFinance = sellerFinanceServiceProvider.getIfAvailable();
+        SupplierFinanceService supplierFinance = supplierFinanceServiceProvider.getIfAvailable();
+        if (jdbc == null) return;
+
+        try {
+            List<Map<String, Object>> rows = jdbc.queryForList(
+                    """
+                    SELECT
+                        COALESCE(oi.seller_user_id, p.seller_user_id) AS seller_user_id,
+                        COALESCE(oi.supplier_user_id, p.supplier_user_id) AS supplier_user_id,
+                        SUM(oi.line_total) AS seller_total,
+                        SUM(COALESCE(oi.supplier_line_total, oi.line_total)) AS supplier_total
+                    FROM order_items oi
+                    INNER JOIN orders o ON o.id = oi.order_id
+                    LEFT JOIN products p ON p.product_id = oi.product_id
+                    WHERE o.order_number = ?
+                    GROUP BY COALESCE(oi.seller_user_id, p.seller_user_id), COALESCE(oi.supplier_user_id, p.supplier_user_id)
+                    """,
+                    orderNumber
+            );
+
+            for (Map<String, Object> row : rows) {
+                UUID sellerId = row.get("seller_user_id") != null ? (UUID) row.get("seller_user_id") : null;
+                UUID supplierId = row.get("supplier_user_id") != null ? (UUID) row.get("supplier_user_id") : null;
+                java.math.BigDecimal sellerTotal = (java.math.BigDecimal) row.get("seller_total");
+                java.math.BigDecimal supplierTotal = (java.math.BigDecimal) row.get("supplier_total");
+
+                if (sellerFinance != null && sellerId != null && sellerTotal != null && sellerTotal.compareTo(java.math.BigDecimal.ZERO) > 0) {
+                    try {
+                        sellerFinance.recordRefund(sellerId, orderNumber, sellerTotal);
+                    } catch (Exception ex) {
+                        log.warn("Failed to record seller refund for order {}: {}", orderNumber, ex.getMessage());
+                    }
+                }
+
+                if (supplierFinance != null && supplierId != null && supplierTotal != null && supplierTotal.compareTo(java.math.BigDecimal.ZERO) > 0) {
+                    try {
+                        supplierFinance.recordRefund(supplierId, orderNumber, supplierTotal);
+                    } catch (Exception ex) {
+                        log.warn("Failed to record supplier refund for order {}: {}", orderNumber, ex.getMessage());
+                    }
+                }
+            }
+        } catch (Exception ex) {
+            log.error("Failed to query order items for refund processing on order {}: {}", orderNumber, ex.getMessage());
+        }
     }
 }
