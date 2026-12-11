@@ -1,11 +1,22 @@
 "use client";
 
-import { useEffect, useState, useMemo, useCallback } from "react";
+import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getUser } from "@/lib/auth";
 import toast from "react-hot-toast";
-import { FaClock, FaCheckCircle, FaTimesCircle, FaBan, FaFilter, FaArrowLeft, FaEye, FaHandshake } from "react-icons/fa";
+import {
+  Clock,
+  CheckCircle2,
+  XCircle,
+  Ban,
+  Filter,
+  ArrowLeft,
+  Eye,
+  Handshake,
+  Inbox,
+  Plus,
+} from "lucide-react";
 
 type ResaleRequest = {
   id: string;
@@ -98,160 +109,171 @@ export default function SellerResaleRequestsPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data?.message || "Failed to cancel request");
+        throw new Error(data?.message || data?.error || "Failed to cancel request");
       }
-      toast.success("Request cancelled");
+      toast.success("Request cancelled successfully");
       setShowCancelModal(false);
       setCancellingId(null);
       loadRequests();
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Cancellation failed");
+      toast.error(err instanceof Error ? err.message : "Error cancelling request");
     }
   };
 
-  const statusBadge = (status: string) => {
-    switch (status) {
+  const statusBadge = (s: string) => {
+    switch (s) {
+      case "PENDING":
+        return (
+          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-neutral-800 bg-neutral-100 border border-neutral-300 px-2 py-0.5 rounded">
+            <Clock size={10} /> Pending Supplier Decision
+          </span>
+        );
       case "APPROVED":
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
-            <FaCheckCircle className="text-xs" /> Approved
+          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-neutral-900 bg-neutral-200 border border-neutral-300 px-2 py-0.5 rounded">
+            <CheckCircle2 size={10} /> Approved
           </span>
         );
       case "REJECTED":
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-800">
-            <FaTimesCircle className="text-xs" /> Rejected
+          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-neutral-700 bg-neutral-100 border border-neutral-200 px-2 py-0.5 rounded">
+            <XCircle size={10} /> Rejected
           </span>
         );
       case "CANCELLED":
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">
-            <FaBan className="text-xs" /> Cancelled
+          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-neutral-500 bg-neutral-100 border border-neutral-200 px-2 py-0.5 rounded">
+            <Ban size={10} /> Cancelled
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">
-            <FaClock className="text-xs" /> Pending
+          <span className="inline-flex items-center px-2 py-0.5 text-[10px] font-medium bg-neutral-100 text-neutral-600 rounded">
+            {s}
           </span>
         );
     }
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 py-10 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-neutral-50/50 py-8 px-4 sm:px-6 lg:px-8">
       <div className="max-w-6xl mx-auto space-y-6">
         {/* Navigation & Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 pb-5">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-neutral-200 pb-4">
           <div>
             <Link
-              href="/seller"
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-800 transition"
+              href="/seller/dashboard"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-500 hover:text-neutral-900 transition-colors"
             >
-              <FaArrowLeft /> Back to Seller Workspace
+              <ArrowLeft size={14} /> Back to Seller Dashboard
             </Link>
-            <h1 className="text-3xl font-bold text-slate-900 mt-2">My Resale Requests</h1>
+            <h1 className="text-xl font-semibold text-neutral-900 tracking-tight mt-1">My Resale Proposals</h1>
+            <p className="text-xs text-neutral-500 mt-0.5">Track requests sent to suppliers for product distribution rights.</p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <Link
               href="/seller/supplier-catalog"
-              className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 rounded-lg text-sm font-medium text-white hover:bg-indigo-700 shadow-sm transition"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-neutral-900 rounded-md text-xs font-medium text-white hover:bg-neutral-800 transition-colors"
             >
-              Find More Products to Sell
+              <Plus size={14} /> Browse Supplier Catalog
             </Link>
           </div>
         </div>
 
         {/* Filter Bar */}
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+        <div className="bg-white p-3 rounded-lg border border-neutral-200 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <FaFilter className="text-slate-400 text-xs" />
-            <span className="text-xs font-semibold text-slate-600 uppercase tracking-wider">Status:</span>
+            <Filter size={14} className="text-neutral-400" />
+            <span className="text-[11px] font-semibold text-neutral-600 uppercase tracking-wider">Status:</span>
             {["ALL", "PENDING", "APPROVED", "REJECTED", "CANCELLED"].map((st) => (
               <button
                 key={st}
                 onClick={() => setStatusFilter(st)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition ${
+                className={`px-2.5 py-1 rounded text-xs font-medium transition-colors ${
                   statusFilter === st
-                    ? "bg-slate-900 text-white"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                    ? "bg-neutral-900 text-white"
+                    : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
                 }`}
               >
                 {st}
               </button>
             ))}
           </div>
-          <span className="text-xs text-slate-500 font-medium">Total: {requests.length}</span>
+          <span className="text-xs text-neutral-500 font-medium">Total: {requests.length}</span>
         </div>
 
         {/* Requests List */}
         {loading ? (
-          <div className="py-24 text-center">
-            <div className="inline-block animate-spin rounded-full h-8 w-8 border-4 border-indigo-600 border-t-transparent" />
-            <p className="mt-3 text-sm text-slate-500">Loading requests...</p>
+          <div className="py-20 text-center text-xs text-neutral-500">
+            Loading requests...
           </div>
         ) : requests.length === 0 ? (
-          <div className="bg-white rounded-xl border border-dashed border-slate-300 py-16 text-center px-4">
-            <FaClock className="mx-auto text-4xl text-slate-300 mb-3" />
-            <h3 className="text-lg font-semibold text-slate-800">No requests found</h3>
-            <p className="text-sm text-slate-500 max-w-md mx-auto mt-1 mb-5">
+          <div className="bg-white rounded-lg border border-dashed border-neutral-300 py-16 text-center px-4">
+            <Inbox size={32} className="mx-auto text-neutral-300 mb-2" />
+            <h3 className="text-sm font-semibold text-neutral-800">No requests found</h3>
+            <p className="text-xs text-neutral-500 max-w-md mx-auto mt-1 mb-4">
               You haven&apos;t submitted any resale requests matching this filter.
             </p>
             <Link
               href="/seller/supplier-catalog"
-              className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 shadow-sm transition"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-neutral-900 text-white text-xs font-medium rounded-md hover:bg-neutral-800 transition-colors"
             >
               Browse Supplier Catalog
             </Link>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-3">
             {requests.map((r) => (
               <div
                 key={r.id}
-                className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm hover:shadow-md transition space-y-4"
+                className="bg-white rounded-lg border border-neutral-200 p-4 space-y-3 hover:border-neutral-300 transition-colors"
               >
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                  <div className="flex items-center gap-4">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div className="flex items-center gap-3">
                     <img
                       src={resolveImage(r.supplierProductImage)}
                       alt={r.supplierProductName || r.supplierProductId}
-                      className="w-16 h-16 object-cover rounded-lg border border-slate-200 bg-slate-50"
+                      className="w-12 h-12 object-cover rounded border border-neutral-200 bg-neutral-50 shrink-0"
                       onError={(e) => {
                         (e.target as HTMLImageElement).src = FALLBACK_IMAGE;
                       }}
                     />
                     <div>
-                      <h3 className="font-semibold text-slate-900 text-base">
+                      <h3 className="font-medium text-xs text-neutral-900">
                         {r.supplierProductName || `Product ${r.supplierProductId}`}
                       </h3>
-                      <p className="text-xs text-slate-500 font-mono mt-0.5">ID: {r.supplierProductId}</p>
-                      <p className="text-xs text-slate-600 mt-1">
-                        Supplier: <strong className="text-slate-800">{r.supplierDisplayName || "Supplier"}</strong>
+                      <p className="text-[11px] text-neutral-400 font-mono mt-0.5">ID: {r.supplierProductId}</p>
+                      <p className="text-xs text-neutral-600 mt-0.5">
+                        Supplier: <strong className="text-neutral-800">{r.supplierDisplayName || "Supplier"}</strong>
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex flex-col sm:items-end gap-1.5">
+                  <div className="flex flex-col sm:items-end gap-1">
                     {statusBadge(r.status)}
-                    <span className="text-xs text-slate-400">
+                    <span className="text-[11px] text-neutral-400">
                       Submitted: {new Date(r.createdAt).toLocaleDateString()}
                     </span>
                   </div>
                 </div>
 
                 {/* Details Section */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 p-3 bg-slate-50 rounded-lg text-xs">
-                  {r.status === "APPROVED" ? <div><span className="text-slate-500 block">Initial allocation:</span><strong className="text-emerald-700 text-sm">{r.initialAllocationQuantity ?? "Pending listing setup"} units</strong></div> : null}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 p-3 bg-neutral-50 rounded text-xs border border-neutral-100">
+                  {r.status === "APPROVED" ? (
+                    <div>
+                      <span className="text-neutral-500 block">Initial Allocation:</span>
+                      <strong className="text-neutral-900 text-xs font-semibold">{r.initialAllocationQuantity ?? "Listing setup"} units</strong>
+                    </div>
+                  ) : null}
                   <div>
-                    <span className="text-slate-500 block">Proposed Retail Price:</span>
-                    <strong className="text-slate-800 text-sm">
+                    <span className="text-neutral-500 block">Proposed Retail Price:</span>
+                    <strong className="text-neutral-900 text-xs font-mono">
                       {r.proposedRetailPrice ? `$${Number(r.proposedRetailPrice).toFixed(2)}` : "Not specified"}
                     </strong>
                   </div>
                   <div className="md:col-span-2">
-                    <span className="text-slate-500 block">Proposal Message:</span>
-                    <p className="text-slate-700 italic mt-0.5">
+                    <span className="text-neutral-500 block">Proposal Message:</span>
+                    <p className="text-neutral-700 italic mt-0.5">
                       {r.proposalMessage ? `"${r.proposalMessage}"` : "No message provided"}
                     </p>
                   </div>
@@ -260,10 +282,10 @@ export default function SellerResaleRequestsPage() {
                 {/* Feedback / Reviewer Section */}
                 {r.reviewerNote && (
                   <div
-                    className={`p-3 rounded-lg text-xs border ${
+                    className={`p-2.5 rounded text-xs border ${
                       r.status === "APPROVED"
-                        ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-                        : "bg-rose-50 border-rose-200 text-rose-800"
+                        ? "bg-neutral-50 border-neutral-200 text-neutral-900"
+                        : "bg-neutral-50 border-neutral-300 text-neutral-900"
                     }`}
                   >
                     <strong>Supplier Feedback:</strong> {r.reviewerNote}
@@ -271,35 +293,35 @@ export default function SellerResaleRequestsPage() {
                 )}
 
                 {r.cancelReason && (
-                  <div className="p-3 bg-slate-100 rounded-lg text-xs text-slate-700">
+                  <div className="p-2.5 bg-neutral-50 border border-neutral-200 rounded text-xs text-neutral-700">
                     <strong>Cancellation Reason:</strong> {r.cancelReason}
                   </div>
                 )}
 
                 {/* Actions */}
-                <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-100">
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-neutral-100">
                   <Link
                     href={`/seller/resale-requests/${r.id}`}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 border border-neutral-300 rounded text-xs font-medium text-neutral-700 hover:bg-neutral-50 transition-colors"
                   >
-                    <FaEye /> Full Details
+                    <Eye size={13} /> Full Details
                   </Link>
 
                   {r.status === "PENDING" && (
                     <button
                       onClick={() => handleOpenCancel(r.id)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-rose-200 bg-rose-50 rounded-lg text-xs font-medium text-rose-700 hover:bg-rose-100 transition"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 border border-neutral-300 rounded text-xs font-medium text-neutral-700 hover:bg-neutral-100 transition-colors"
                     >
-                      <FaBan /> Cancel Request
+                      <Ban size={13} /> Cancel Request
                     </button>
                   )}
 
                   {r.status === "APPROVED" && (
                     <Link
                       href="/seller/partnerships"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 rounded-lg text-xs font-medium text-white hover:bg-emerald-700 transition"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 bg-neutral-900 rounded text-xs font-medium text-white hover:bg-neutral-800 transition-colors"
                     >
-                      <FaHandshake /> Create Storefront Listing
+                      <Handshake size={13} /> Create Storefront Listing
                     </Link>
                   )}
                 </div>
@@ -307,47 +329,51 @@ export default function SellerResaleRequestsPage() {
             ))}
           </div>
         )}
-      </div>
 
-      {/* Cancel Modal */}
-      {showCancelModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
-            <h3 className="text-lg font-bold text-slate-900">Cancel Resale Request</h3>
-            <p className="text-xs text-slate-500">
-              Are you sure you want to cancel this pending request? The supplier will be notified.
-            </p>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Reason for cancellation (optional):
-              </label>
-              <textarea
-                rows={3}
-                value={cancelReason}
-                onChange={(e) => setCancelReason(e.target.value)}
-                placeholder="e.g. Changed business plan, no longer stocking this line..."
-                className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              />
-            </div>
-            <div className="flex items-center justify-end gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => setShowCancelModal(false)}
-                className="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition"
-              >
-                Keep Request
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmCancel}
-                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium rounded-lg shadow-sm transition"
-              >
-                Confirm Cancellation
-              </button>
+        {/* Modal: Cancel Request Confirmation */}
+        {showCancelModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
+            <div className="bg-white rounded-lg border border-neutral-200 shadow-lg max-w-md w-full p-5 space-y-4">
+              <div className="border-b border-neutral-100 pb-2">
+                <h3 className="text-sm font-semibold text-neutral-900">Cancel Resale Request</h3>
+                <p className="text-xs text-neutral-500 mt-0.5">
+                  Are you sure you want to withdraw this proposal? The supplier will no longer review it.
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-neutral-700 mb-1">
+                  Reason for Cancellation (Optional)
+                </label>
+                <textarea
+                  value={cancelReason}
+                  onChange={(e) => setCancelReason(e.target.value)}
+                  placeholder="e.g. Changed catalog plans or agreed on alternative terms"
+                  rows={3}
+                  className="w-full text-xs rounded border border-neutral-300 p-2 text-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-neutral-100">
+                <button
+                  type="button"
+                  onClick={() => setShowCancelModal(false)}
+                  className="px-3 py-1.5 rounded border border-neutral-300 text-xs font-medium text-neutral-700 hover:bg-neutral-50 transition-colors"
+                >
+                  Keep Request
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmCancel}
+                  className="px-3 py-1.5 rounded bg-neutral-900 text-white text-xs font-medium hover:bg-neutral-800 transition-colors"
+                >
+                  Confirm Cancellation
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

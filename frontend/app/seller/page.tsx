@@ -2,7 +2,7 @@
 
 import { ChangeEvent, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { getUser, refreshCurrentUserFromServer, subscribeToAuthChanges } from "@/lib/auth";
 import toast from "react-hot-toast";
 import {
@@ -30,6 +30,7 @@ import {
   DollarSign,
   FileText,
 } from "lucide-react";
+import AgentConsole from "@/components/ai/AgentConsole";
 
 const CLOTHING_SIZE_OPTIONS = ["XS", "S", "M", "L", "XL", "XXL"] as const;
 const FALLBACK_IMAGE = "/Products/product_1.jpg";
@@ -138,7 +139,19 @@ const INITIAL_FORM: ProductFormState = {
 
 export default function SellerPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const token = getUser();
+
+  useEffect(() => {
+    const tab = searchParams.get("tab");
+    if (tab === "requests") {
+      setActiveTab("requests");
+    }
+    const action = searchParams.get("action");
+    if (action === "new") {
+      openCreateOwned();
+    }
+  }, [searchParams]);
   const [loading, setLoading] = useState(true);
   const [dataLoading, setDataLoading] = useState(false);
   const [savingOwned, setSavingOwned] = useState(false);
@@ -163,6 +176,8 @@ export default function SellerPage() {
   // Tabs
   const [activeTab, setActiveTab] = useState<"products" | "requests">("products");
   const [resubmittingId, setResubmittingId] = useState<string | null>(null);
+  const [resubmitRequestId, setResubmitRequestId] = useState<string | null>(null);
+  const [resubmitNote, setResubmitNote] = useState<string | null>(null);
 
   // Owned Product Modal State
   const [isOwnedComposerOpen, setIsOwnedComposerOpen] = useState(false);
@@ -399,6 +414,8 @@ export default function SellerPage() {
 
   const openCreateOwned = () => {
     setEditingOwnedId(null);
+    setResubmitRequestId(null);
+    setResubmitNote(null);
     setOwnedForm({
       ...INITIAL_FORM,
       productID: `SEL-${Date.now().toString().slice(-6)}`,
@@ -408,6 +425,8 @@ export default function SellerPage() {
 
   const openEditOwned = (p: UnifiedProduct) => {
     setEditingOwnedId(p.id);
+    setResubmitRequestId(null);
+    setResubmitNote(null);
     setOwnedForm({
       productID: p.id,
       productName: p.title,
@@ -421,6 +440,37 @@ export default function SellerPage() {
       stockQuantity: String(p.stockQuantity),
       sizes: p.sizes || [],
       active: p.active,
+    });
+    setIsOwnedComposerOpen(true);
+  };
+
+  const openResubmitComposer = (r: ProductChangeRequest) => {
+    setEditingOwnedId(null);
+    setResubmitRequestId(r.id);
+    setResubmitNote(r.reviewerNote || "Please make necessary updates as requested and resubmit.");
+
+    let parsed: Record<string, unknown> = {};
+    if (r.requestPayload) {
+      try {
+        parsed = JSON.parse(r.requestPayload);
+      } catch {
+        // silent
+      }
+    }
+
+    setOwnedForm({
+      productID: (parsed.productID as string) || r.targetProductId || `SEL-${Date.now().toString().slice(-6)}`,
+      productName: (parsed.productName as string) || "",
+      sku: (parsed.sku as string) || "",
+      brand: (parsed.brand as string) || "",
+      category: (parsed.category as string) || "Clothing",
+      productPrice: parsed.productPrice != null ? String(parsed.productPrice) : "",
+      productReviews: (parsed.productReviews as string) || "",
+      frontImg: (parsed.frontImg as string) || "",
+      backImg: (parsed.backImg as string) || "",
+      stockQuantity: parsed.stockQuantity != null ? String(parsed.stockQuantity) : "25",
+      sizes: Array.isArray(parsed.sizes) ? (parsed.sizes as string[]) : ["M", "L"],
+      active: parsed.active !== false,
     });
     setIsOwnedComposerOpen(true);
   };
@@ -444,6 +494,35 @@ export default function SellerPage() {
 
     setSavingOwned(true);
     try {
+      if (resubmitRequestId) {
+        const res = await fetch(`/api/products/change-requests/${encodeURIComponent(resubmitRequestId)}/resubmit`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            productID: ownedForm.productID.trim(),
+            productName: ownedForm.productName.trim(),
+            sku: ownedForm.sku.trim() || undefined,
+            brand: ownedForm.brand.trim() || undefined,
+            category: ownedForm.category.trim(),
+            productPrice: priceNum,
+            productReviews: ownedForm.productReviews.trim() || undefined,
+            frontImg: ownedForm.frontImg.trim() || undefined,
+            backImg: ownedForm.backImg.trim() || undefined,
+            stockQuantity: stockNum,
+            sizes: ownedForm.sizes,
+            active: ownedForm.active,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data?.message || "Failed to resubmit request");
+        toast.success("Corrected product details resubmitted for Admin review!");
+        setIsOwnedComposerOpen(false);
+        setResubmitRequestId(null);
+        setResubmitNote(null);
+        await fetchUnifiedProducts();
+        return;
+      }
+
       const isCreate = editingOwnedId === null;
       const res = await fetch("/api/auth/admin-products", {
         method: isCreate ? "POST" : "PUT",
@@ -1182,14 +1261,15 @@ export default function SellerPage() {
                     </td>
                     <td className="py-3.5 px-4 text-right">
                       {r.status === "CHANGES_REQUESTED" && (
-                        <button
-                          type="button"
-                          onClick={() => void handleResubmit(r.id)}
-                          disabled={resubmittingId === r.id}
-                          className="px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded text-xs font-semibold shadow-xs disabled:opacity-50"
-                        >
-                          {resubmittingId === r.id ? "Resubmitting..." : "Resubmit"}
-                        </button>
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => openResubmitComposer(r)}
+                            className="px-3 py-1 bg-neutral-900 hover:bg-neutral-800 text-white rounded text-xs font-semibold shadow-xs"
+                          >
+                            Edit &amp; Resubmit
+                          </button>
+                        </div>
                       )}
                     </td>
                   </tr>
@@ -1207,10 +1287,10 @@ export default function SellerPage() {
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <h3 className="text-lg font-bold text-slate-900">
-                  {editingOwnedId ? `Edit Owned Product: ${editingOwnedId}` : "Create Seller-Owned Product"}
+                  {resubmitRequestId ? "Revise & Resubmit Product" : editingOwnedId ? `Edit Owned Product: ${editingOwnedId}` : "Create Seller-Owned Product"}
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Directly owned product inventory managed by your seller store.
+                  {resubmitRequestId ? "Update the fields as requested by admin moderation and resubmit." : "Directly owned product inventory managed by your seller store."}
                 </p>
               </div>
               <button
@@ -1221,6 +1301,16 @@ export default function SellerPage() {
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            {resubmitNote && (
+              <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+                <div className="font-bold flex items-center gap-1.5 mb-1 text-amber-900">
+                  <AlertTriangle className="w-4 h-4 text-amber-700" />
+                  Admin Revision Feedback:
+                </div>
+                <div className="italic text-slate-800">{resubmitNote}</div>
+              </div>
+            )}
 
             <form onSubmit={handleSaveOwnedProduct} className="space-y-5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

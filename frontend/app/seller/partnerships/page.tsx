@@ -6,15 +6,17 @@ import { useRouter } from "next/navigation";
 import { getUser } from "@/lib/auth";
 import toast from "react-hot-toast";
 import {
-  FaHandshake,
-  FaCheckCircle,
-  FaBan,
-  FaArrowLeft,
-  FaPlus,
-  FaStore,
-  FaTag,
-  FaExternalLinkAlt,
-} from "react-icons/fa";
+  Handshake,
+  CheckCircle2,
+  Ban,
+  ArrowLeft,
+  Plus,
+  Store,
+  Tag,
+  ExternalLink,
+  ChevronRight,
+  Package,
+} from "lucide-react";
 
 type Authorization = {
   id: string;
@@ -152,56 +154,58 @@ export default function SellerPartnershipsPage() {
   const user = getUser();
 
   return (
-    <div className="min-h-screen bg-slate-50 py-10 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-6xl mx-auto space-y-8">
+    <div className="min-h-screen bg-neutral-50/50 py-8 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-6xl mx-auto space-y-6">
         {/* Navigation & Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 pb-5">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-neutral-200 pb-4">
           <div>
             <Link
-              href="/seller"
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-800 transition"
+              href="/seller/dashboard"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-500 hover:text-neutral-900 transition-colors"
             >
-              <FaArrowLeft /> Back to Seller Workspace
+              <ArrowLeft size={14} /> Back to Seller Dashboard
             </Link>
-            <h1 className="text-3xl font-bold text-slate-900 mt-2">Active Seller Partnerships</h1>
+            <h1 className="text-xl font-semibold text-neutral-900 tracking-tight mt-1">Resale Partnerships & Listings</h1>
+            <p className="text-xs text-neutral-500 mt-0.5">Manage approved supplier authorizations and your resale storefront listings.</p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <Link
               href="/seller/supplier-catalog"
-              className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 rounded-lg text-sm font-medium text-white hover:bg-indigo-700 shadow-sm transition"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-neutral-900 text-white rounded-md text-xs font-medium hover:bg-neutral-800 transition-colors"
             >
-              Find More Products to Sell
+              <Plus size={14} /> Discover Supplier Products
             </Link>
             {user?.id && (
               <Link
                 href={`/store/${user.id}`}
                 target="_blank"
-                className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-slate-300 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50 shadow-sm transition"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-neutral-300 rounded-md text-xs font-medium text-neutral-700 hover:bg-neutral-50 transition-colors"
               >
-                <FaStore /> View Storefront <FaExternalLinkAlt className="text-xs" />
+                <Store size={14} /> Storefront <ExternalLink size={12} className="text-neutral-400" />
               </Link>
             )}
           </div>
         </div>
 
         {/* Section 1: Resale Authorizations */}
-        <div className="space-y-4">
+        <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-              <FaHandshake className="text-indigo-600" /> Authorized Supplier Products ({authorizations.length})
+            <h2 className="text-sm font-semibold text-neutral-900 uppercase tracking-wider flex items-center gap-2">
+              <Handshake size={16} className="text-neutral-700" /> Authorized Supplier Products ({authorizations.length})
             </h2>
           </div>
 
           {loading ? (
-            <div className="py-12 text-center text-sm text-slate-500">Loading partnerships...</div>
+            <div className="py-12 text-center text-xs text-neutral-500">Loading partnerships...</div>
           ) : authorizations.length === 0 ? (
-            <div className="bg-white rounded-xl border border-dashed border-slate-300 py-12 text-center px-4">
-              <p className="text-sm text-slate-500">
+            <div className="bg-white rounded-lg border border-dashed border-neutral-300 py-12 text-center px-4">
+              <Package size={32} className="mx-auto text-neutral-300 mb-2" />
+              <p className="text-xs text-neutral-500">
                 You do not have any accepted resale partnerships yet.
               </p>
               <Link
                 href="/seller/supplier-catalog"
-                className="mt-3 inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white text-xs font-medium rounded-lg"
+                className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 bg-neutral-900 text-white text-xs font-medium rounded-md hover:bg-neutral-800 transition-colors"
               >
                 Browse Supplier Catalog
               </Link>
@@ -216,64 +220,64 @@ export default function SellerPartnershipsPage() {
                 return (
                   <div
                     key={auth.id}
-                    className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4 flex flex-col justify-between"
+                    className="bg-white rounded-lg border border-neutral-200 p-4 space-y-3 flex flex-col justify-between"
                   >
-                    <div className="flex items-start gap-4">
+                    <div className="flex items-start gap-3">
                       <img
                         src={resolveImage(auth.supplierProductImage)}
                         alt={auth.supplierProductName || auth.supplierProductId}
-                        className="w-16 h-16 object-cover rounded-lg border border-slate-200 bg-slate-50"
+                        className="w-14 h-14 object-cover rounded-md border border-neutral-200 bg-neutral-50 shrink-0"
                         onError={(e) => {
                           (e.target as HTMLImageElement).src = FALLBACK_IMAGE;
                         }}
                       />
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between">
-                          <h3 className="font-semibold text-slate-900 truncate">
+                        <div className="flex items-center justify-between gap-2">
+                          <h3 className="font-medium text-xs text-neutral-900 truncate">
                             {auth.supplierProductName || auth.supplierProductId}
                           </h3>
                           {auth.active ? (
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
-                              <FaCheckCircle className="text-xs" /> Active
+                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-neutral-900 bg-neutral-100 border border-neutral-200 px-2 py-0.5 rounded">
+                              <CheckCircle2 size={10} /> Active
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full">
-                              <FaBan className="text-xs" /> Revoked
+                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-neutral-500 bg-neutral-100 border border-neutral-200 px-2 py-0.5 rounded">
+                              <Ban size={10} /> Revoked
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-slate-500 font-mono mt-0.5">ID: {auth.supplierProductId}</p>
-                        <p className="text-xs text-slate-600 mt-1">
-                          Supplier: <strong>{auth.supplierDisplayName || "Supplier"}</strong>
+                        <p className="text-[11px] text-neutral-400 font-mono mt-0.5">ID: {auth.supplierProductId}</p>
+                        <p className="text-xs text-neutral-600 mt-1">
+                          Supplier: <strong className="text-neutral-800">{auth.supplierDisplayName || "Supplier"}</strong>
                         </p>
-                        <p className="text-xs text-slate-400 mt-0.5">
+                        <p className="text-[11px] text-neutral-400 mt-0.5">
                           Authorized on: {new Date(auth.grantedAt).toLocaleDateString()}
                         </p>
                       </div>
                     </div>
 
                     {!auth.active && auth.revokeReason && (
-                      <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-800">
+                      <div className="p-2.5 bg-neutral-50 border border-neutral-200 rounded text-xs text-neutral-700">
                         <strong>Revocation reason:</strong> {auth.revokeReason}
                       </div>
                     )}
 
-                    <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
+                    <div className="pt-2 border-t border-neutral-100 flex items-center justify-between">
                       {auth.active ? (
                         hasListing ? (
-                          <span className="text-xs font-medium text-emerald-700 flex items-center gap-1">
-                            <FaCheckCircle /> Storefront Listing Created
+                          <span className="text-xs font-medium text-neutral-700 flex items-center gap-1">
+                            <CheckCircle2 size={13} className="text-neutral-900" /> Listing Configured
                           </span>
                         ) : (
                           <button
                             onClick={() => openCreateListing(auth)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium rounded-lg shadow-sm transition"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-medium rounded transition-colors"
                           >
-                            <FaPlus /> Create Storefront Listing
+                            <Plus size={13} /> Create Storefront Listing
                           </button>
                         )
                       ) : (
-                        <span className="text-xs text-slate-400 italic">Authorization is inactive</span>
+                        <span className="text-xs text-neutral-400 italic">Authorization is inactive</span>
                       )}
                     </div>
                   </div>
@@ -284,60 +288,60 @@ export default function SellerPartnershipsPage() {
         </div>
 
         {/* Section 2: Storefront Listings */}
-        <div className="space-y-4 pt-4 border-t border-slate-200">
-          <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-            <FaTag className="text-emerald-600" /> Your Resale Storefront Listings ({listings.length})
+        <div className="space-y-3 pt-4 border-t border-neutral-200">
+          <h2 className="text-sm font-semibold text-neutral-900 uppercase tracking-wider flex items-center gap-2">
+            <Tag size={16} className="text-neutral-700" /> Active Storefront Listings ({listings.length})
           </h2>
 
           {listings.length === 0 ? (
-            <div className="bg-white rounded-xl border border-dashed border-slate-300 py-10 text-center text-sm text-slate-500">
+            <div className="bg-white rounded-lg border border-dashed border-neutral-300 py-8 text-center text-xs text-neutral-500">
               No storefront listings created yet. Click &quot;Create Storefront Listing&quot; on an active partnership above.
             </div>
           ) : (
-            <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
-              <table className="w-full text-left text-xs text-slate-700">
-                <thead className="bg-slate-50 text-slate-500 uppercase tracking-wider font-semibold border-b border-slate-200">
+            <div className="bg-white rounded-lg border border-neutral-200 overflow-hidden">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead className="bg-neutral-50 text-neutral-600 uppercase tracking-wider text-[11px] border-b border-neutral-200">
                   <tr>
-                    <th className="py-3 px-4">Product</th>
-                    <th className="py-3 px-4">Storefront Title</th>
-                    <th className="py-3 px-4">Retail Price</th>
-                    <th className="py-3 px-4">Listing Status</th>
-                    <th className="py-3 px-4">Created</th>
+                    <th className="py-2.5 px-3 font-medium">Product</th>
+                    <th className="py-2.5 px-3 font-medium">Storefront Title</th>
+                    <th className="py-2.5 px-3 font-medium text-right">Retail Price</th>
+                    <th className="py-2.5 px-3 font-medium text-center">Status</th>
+                    <th className="py-2.5 px-3 font-medium">Created</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-neutral-100">
                   {listings.map((l) => (
-                    <tr key={l.id} className="hover:bg-slate-50 transition">
-                      <td className="py-3 px-4 flex items-center gap-3">
+                    <tr key={l.id} className="hover:bg-neutral-50/70 transition-colors">
+                      <td className="py-3 px-3 flex items-center gap-2.5">
                         <img
                           src={resolveImage(l.supplierProductImage)}
                           alt={l.supplierProductName || l.supplierProductId}
-                          className="w-10 h-10 object-cover rounded-lg border border-slate-200 bg-slate-50"
+                          className="w-9 h-9 object-cover rounded border border-neutral-200 bg-neutral-50 shrink-0"
                           onError={(e) => {
                             (e.target as HTMLImageElement).src = FALLBACK_IMAGE;
                           }}
                         />
-                        <div>
-                          <p className="font-semibold text-slate-900">{l.supplierProductName || l.supplierProductId}</p>
-                          <p className="text-slate-400 font-mono text-[10px]">ID: {l.supplierProductId}</p>
+                        <div className="min-w-0">
+                          <div className="font-medium text-neutral-900 truncate max-w-xs">
+                            {l.supplierProductName || `Product ${l.supplierProductId}`}
+                          </div>
+                          <div className="text-[10px] text-neutral-400 font-mono">{l.supplierProductId}</div>
                         </div>
                       </td>
-                      <td className="py-3 px-4 font-medium text-slate-800">
-                        {l.customTitle || l.supplierProductName || "Standard Title"}
+                      <td className="py-3 px-3 text-neutral-700">
+                        {l.customTitle || <span className="text-neutral-400 italic">Default</span>}
                       </td>
-                      <td className="py-3 px-4 font-bold text-slate-900">${l.retailPrice.toFixed(2)}</td>
-                      <td className="py-3 px-4">
-                        {l.active ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
-                            Active
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full">
-                            Inactive / Revoked
-                          </span>
-                        )}
+                      <td className="py-3 px-3 text-right font-mono font-medium text-neutral-900">
+                        ${Number(l.retailPrice).toFixed(2)}
                       </td>
-                      <td className="py-3 px-4 text-slate-400">{new Date(l.createdAt).toLocaleDateString()}</td>
+                      <td className="py-3 px-3 text-center">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-neutral-100 text-neutral-800 border border-neutral-200">
+                          {l.active ? "Published" : "Hidden"}
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 text-neutral-500">
+                        {new Date(l.createdAt).toLocaleDateString()}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -345,70 +349,75 @@ export default function SellerPartnershipsPage() {
             </div>
           )}
         </div>
-      </div>
 
-      {/* Create Listing Modal */}
-      {selectedAuth && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
-            <h3 className="text-lg font-bold text-slate-900">Create Storefront Listing</h3>
-            <p className="text-xs text-slate-500">
-              Create your commercial listing for <strong>{selectedAuth.supplierProductName || selectedAuth.supplierProductId}</strong>.
-            </p>
-
-            <form onSubmit={handleCreateListing} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                  Custom Storefront Title (optional)
-                </label>
-                <input
-                  type="text"
-                  value={customTitle}
-                  onChange={(e) => setCustomTitle(e.target.value)}
-                  placeholder="e.g. Special Edition Organic Coffee"
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                  Retail Price ($) *
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  required
-                  value={retailPrice}
-                  onChange={(e) => setRetailPrice(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
-                <p className="text-xs text-slate-400 mt-1">
-                  Supplier base price: ${selectedAuth.supplierProductPrice?.toFixed(2) ?? "—"}
+        {/* Modal: Create Listing */}
+        {selectedAuth && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
+            <div className="bg-white rounded-lg border border-neutral-200 shadow-lg max-w-md w-full p-5 space-y-4">
+              <div className="border-b border-neutral-100 pb-3">
+                <h3 className="text-sm font-semibold text-neutral-900">Configure Storefront Listing</h3>
+                <p className="text-xs text-neutral-500 mt-0.5">
+                  Set the retail price and custom display title for {selectedAuth.supplierProductName || "this product"}.
                 </p>
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setSelectedAuth(null)}
-                  disabled={creating}
-                  className="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={creating}
-                  className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium rounded-lg shadow-sm transition"
-                >
-                  {creating ? "Creating..." : "Publish Listing"}
-                </button>
-              </div>
-            </form>
+              <form onSubmit={handleCreateListing} className="space-y-3">
+                <div>
+                  <label className="block text-xs font-medium text-neutral-700 mb-1">
+                    Storefront Display Title (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={customTitle}
+                    onChange={(e) => setCustomTitle(e.target.value)}
+                    placeholder={selectedAuth.supplierProductName || "Product Title"}
+                    className="w-full text-xs rounded border border-neutral-300 px-3 py-2 text-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-neutral-700 mb-1">
+                    Retail Selling Price ($) <span className="text-rose-600">*</span>
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    required
+                    value={retailPrice}
+                    onChange={(e) => setRetailPrice(e.target.value)}
+                    placeholder="29.99"
+                    className="w-full text-xs rounded border border-neutral-300 px-3 py-2 text-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900 font-mono"
+                  />
+                  {selectedAuth.supplierProductPrice && (
+                    <p className="text-[11px] text-neutral-500 mt-1">
+                      Wholesale base cost: ${Number(selectedAuth.supplierProductPrice).toFixed(2)}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-3 border-t border-neutral-100">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedAuth(null)}
+                    disabled={creating}
+                    className="px-3 py-1.5 rounded border border-neutral-300 text-xs font-medium text-neutral-700 hover:bg-neutral-50 transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={creating}
+                    className="px-3 py-1.5 rounded bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-medium transition-colors disabled:opacity-50"
+                  >
+                    {creating ? "Publishing..." : "Publish to Storefront"}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

@@ -181,7 +181,7 @@ export default function SupplierCatalogForSellersPage() {
             </Link>
             <Link
               href="/seller/partnerships"
-              className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 rounded-lg text-sm font-medium text-white hover:bg-indigo-700 shadow-sm transition"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-neutral-900 rounded-lg text-sm font-medium text-white hover:bg-neutral-800 shadow-sm transition"
             >
               <FaHandshake /> Active Partnerships
             </Link>
@@ -342,7 +342,7 @@ export default function SupplierCatalogForSellersPage() {
                       <button
                         onClick={() => openRequestModal(p)}
                         disabled={!p.availableToSellers}
-                        className="w-full inline-flex items-center justify-center gap-2 py-2 px-3 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-lg shadow-sm transition disabled:cursor-not-allowed disabled:bg-slate-300"
+                        className="w-full inline-flex items-center justify-center gap-2 py-2 px-3 bg-neutral-900 hover:bg-neutral-800 text-white text-sm font-medium rounded-lg shadow-sm transition disabled:cursor-not-allowed disabled:bg-slate-300"
                       >
                         <FaHandshake /> {p.availableToSellers ? "Request to Sell" : "Currently Unavailable"}
                       </button>
