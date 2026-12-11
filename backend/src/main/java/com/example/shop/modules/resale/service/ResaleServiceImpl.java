@@ -639,6 +639,20 @@ public class ResaleServiceImpl implements ResaleService {
                 .forEach(listing -> {
                     listing.setActive(false);
                     listingRepository.save(listing);
+                    // Release undeducted allocation so other sellers can use the supplier's stock
+                    allocationRepository.findByListingId(listing.getId()).ifPresent(alloc -> {
+                        int previousQty = alloc.getAllocatedQuantity();
+                        if ("ACTIVE".equals(alloc.getStatus()) && previousQty > alloc.getSoldQuantity()) {
+                            alloc.setAllocatedQuantity(alloc.getSoldQuantity()); // zero out unsold allocation
+                            alloc.setStatus("REVOKED");
+                            allocationRepository.save(alloc);
+                            jdbcTemplate.update(
+                                    "insert into seller_product_allocation_audit(allocation_id, previous_quantity, new_quantity, supplier_user_id, reason) values(?,?,?,?,?)",
+                                    alloc.getId(), previousQty, alloc.getSoldQuantity(), auth.getSupplierUserId(),
+                                    "Allocation released on authorization revocation"
+                            );
+                        }
+                    });
                 });
 
         SellerResaleAuthorization saved = authorizationRepository.save(auth);

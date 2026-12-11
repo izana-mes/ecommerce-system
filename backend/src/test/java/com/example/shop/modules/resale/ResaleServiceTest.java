@@ -367,6 +367,61 @@ class ResaleServiceTest {
     }
 
     @Test
+    @DisplayName("Revoking authorization zeroes out unsold allocation so supplier stock is released")
+    void testRevokeAuthorization_ReleasesUnsoldAllocation() {
+        UUID authId = UUID.randomUUID();
+        UUID listingId = UUID.randomUUID();
+        UUID offerId = UUID.randomUUID();
+        SellerResaleAuthorization auth = SellerResaleAuthorization.builder()
+                .id(authId)
+                .supplierProductId("PROD-100")
+                .seller(seller)
+                .supplierUserId(supplier.getId())
+                .active(true)
+                .build();
+
+        SellerProductListing listing = SellerProductListing.builder()
+                .id(listingId)
+                .authorization(auth)
+                .supplierProductId("PROD-100")
+                .seller(seller)
+                .supplierUserId(supplier.getId())
+                .active(true)
+                .build();
+
+        SellerProductAllocation alloc = SellerProductAllocation.builder()
+                .id(UUID.randomUUID())
+                .listing(listing)
+                .sellerUserId(seller.getId())
+                .supplierUserId(supplier.getId())
+                .allocatedQuantity(50)
+                .soldQuantity(10)
+                .reservedQuantity(0)
+                .status("ACTIVE")
+                .build();
+
+        when(authorizationRepository.findById(authId)).thenReturn(Optional.of(auth));
+        when(userRepository.findById(supplier.getId())).thenReturn(Optional.of(supplier));
+        when(listingRepository.findByAuthorizationIdOrderByCreatedAtDesc(eq(authId), any()))
+                .thenReturn(new PageImpl<>(List.of(listing)));
+        when(allocationRepository.findByListingId(listingId)).thenReturn(Optional.of(alloc));
+        when(authorizationRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+        when(productRepository.findByProductID("PROD-100")).thenReturn(Optional.of(product));
+
+        resaleService.revokeAuthorization(authId, "Supplier capacity shortage", supplier);
+
+        // Unsold allocation (50 - 10 = 40) must be zeroed so other sellers can use it
+        assertThat(alloc.getAllocatedQuantity()).isEqualTo(10); // set to soldQuantity
+        assertThat(alloc.getStatus()).isEqualTo("REVOKED");
+        verify(allocationRepository).save(alloc);
+        // Audit entry must be written via jdbcTemplate
+        verify(jdbcTemplate).update(
+                argThat((String sql) -> sql != null && sql.contains("seller_product_allocation_audit")),
+                any(), any(), any(), any(), any()
+        );
+    }
+
+    @Test
     @DisplayName("Seller cannot create listing without active authorization")
     void testCreateListing_InactiveAuthThrowsBadRequest() {
         UUID authId = UUID.randomUUID();
