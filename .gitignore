@@ -37,3 +37,5 @@ security/reports/
 security/sbom/
 .env*
 .deploy/
+/frontend/playwright-report/
+/frontend/test-results/
