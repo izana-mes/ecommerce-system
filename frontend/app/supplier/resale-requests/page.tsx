@@ -203,49 +203,50 @@ export default function SupplierResaleRequestsPage() {
     switch (status) {
       case "APPROVED":
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
-            <FaCheckCircle className="text-xs" /> Approved
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-neutral-200 text-neutral-900 border border-neutral-300">
+            <FaCheckCircle className="text-[10px]" /> Approved
           </span>
         );
       case "REJECTED":
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-800">
-            <FaTimesCircle className="text-xs" /> Rejected
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-neutral-100 text-neutral-700 border border-neutral-200">
+            <FaTimesCircle className="text-[10px]" /> Rejected
           </span>
         );
       case "CANCELLED":
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">
-            <FaBan className="text-xs" /> Cancelled
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-neutral-100 text-neutral-500 border border-neutral-200">
+            <FaBan className="text-[10px]" /> Cancelled
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">
-            <FaClock className="text-xs" /> Pending Review
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-neutral-900 text-white">
+            <FaClock className="text-[10px]" /> Pending Review
           </span>
         );
     }
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 py-10 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-neutral-50/50 py-8 px-4 sm:px-6 lg:px-8">
       <div className="max-w-6xl mx-auto space-y-6">
         {/* Navigation & Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 pb-5">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-neutral-200 pb-4">
           <div>
             <Link
-              href="/supplier"
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-800 transition"
+              href="/supplier/dashboard"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-500 hover:text-neutral-900 transition-colors"
             >
-              <FaArrowLeft /> Back to Supplier Portal
+              <FaArrowLeft /> Back to Supplier Dashboard
             </Link>
-            <h1 className="text-3xl font-bold text-slate-900 mt-2">Incoming Resale Requests</h1>
+            <h1 className="text-xl font-semibold text-neutral-900 tracking-tight mt-1">Incoming Resale Requests</h1>
+            <p className="text-xs text-neutral-500 mt-0.5">Review seller distribution proposals and authorize stock allocations.</p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <Link
               href="/supplier/partnerships"
-              className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 rounded-lg text-sm font-medium text-white hover:bg-indigo-700 shadow-sm transition"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-neutral-900 rounded-md text-xs font-medium text-white hover:bg-neutral-800 transition-colors"
             >
               <FaHandshake /> Active Seller Partnerships
             </Link>
@@ -385,13 +386,13 @@ export default function SupplierResaleRequestsPage() {
                     <>
                       <button
                         onClick={() => openReviewModal(r, "REJECT")}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-rose-300 bg-rose-50 rounded-lg text-xs font-medium text-rose-700 hover:bg-rose-100 transition"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-neutral-300 rounded text-xs font-medium text-neutral-700 hover:bg-neutral-100 transition-colors"
                       >
-                        <FaTimesCircle /> Reject Request
+                        <FaTimesCircle /> Reject
                       </button>
                       <button
                         onClick={() => openReviewModal(r, "ACCEPT")}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 rounded-lg text-xs font-medium text-white hover:bg-emerald-700 transition"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-neutral-900 rounded text-xs font-medium text-white hover:bg-neutral-800 transition-colors"
                       >
                         <FaCheckCircle /> Approve Request
                       </button>

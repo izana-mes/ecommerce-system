@@ -202,7 +202,7 @@ export default function SupplierSupplyProductsPage() {
           </div>
           <button
             type="submit"
-            className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-xs hover:bg-indigo-700 md:col-span-2"
+            className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white shadow-xs hover:bg-neutral-800 md:col-span-2 cursor-pointer"
           >
             {editingOfferId ? "Save Supplier Offer" : "Create Supplier Offer"}
           </button>

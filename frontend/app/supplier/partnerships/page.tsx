@@ -6,14 +6,14 @@ import { useRouter } from "next/navigation";
 import { getUser } from "@/lib/auth";
 import toast from "react-hot-toast";
 import {
-  FaHandshake,
-  FaCheckCircle,
-  FaBan,
-  FaArrowLeft,
-  FaShieldAlt,
-  FaUserCheck,
-  FaClock,
-} from "react-icons/fa";
+  Handshake,
+  CheckCircle2,
+  Ban,
+  ArrowLeft,
+  Clock,
+  Inbox,
+  AlertTriangle,
+} from "lucide-react";
 
 type Authorization = {
   id: string;
@@ -121,178 +121,192 @@ export default function SupplierPartnershipsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 py-10 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-neutral-50/50 py-8 px-4 sm:px-6 lg:px-8">
       <div className="max-w-6xl mx-auto space-y-6">
         {/* Navigation & Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 pb-5">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-neutral-200 pb-4">
           <div>
             <Link
-              href="/supplier"
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-800 transition"
+              href="/supplier/dashboard"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-500 hover:text-neutral-900 transition-colors"
             >
-              <FaArrowLeft /> Back to Supplier Portal
+              <ArrowLeft size={14} /> Back to Supplier Dashboard
             </Link>
-            <h1 className="text-3xl font-bold text-slate-900 mt-2">Active Seller Partnerships</h1>
+            <h1 className="text-xl font-semibold text-neutral-900 tracking-tight mt-1">Authorized Seller Partnerships</h1>
+            <p className="text-xs text-neutral-500 mt-0.5">Sellers granted rights to distribute your wholesale products.</p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <Link
               href="/supplier/resale-requests"
-              className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-slate-300 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50 shadow-sm transition"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-neutral-900 text-white rounded-md text-xs font-medium hover:bg-neutral-800 transition-colors"
             >
-              <FaClock className="text-amber-500" /> Incoming Requests
+              <Inbox size={14} /> Inbound Resale Proposals
             </Link>
           </div>
         </div>
 
-        {/* Filter */}
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+        {/* Filter Bar */}
+        <div className="bg-white p-3 rounded-lg border border-neutral-200 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <label className="inline-flex items-center gap-2 text-xs font-medium text-neutral-700 cursor-pointer">
               <input
                 type="checkbox"
                 checked={activeOnly}
                 onChange={(e) => setActiveOnly(e.target.checked)}
-                className="rounded text-indigo-600 focus:ring-indigo-500"
+                className="rounded border-neutral-300 text-neutral-900 focus:ring-neutral-900 h-4 w-4"
               />
               Show Active Partnerships Only
             </label>
           </div>
-          <span className="text-xs text-slate-500 font-medium">Total: {authorizations.length}</span>
+          <span className="text-xs text-neutral-500 font-medium">Total: {authorizations.length}</span>
         </div>
 
         {/* Partnerships List */}
         {loading ? (
-          <div className="py-24 text-center">
-            <div className="inline-block animate-spin rounded-full h-8 w-8 border-4 border-indigo-600 border-t-transparent" />
-            <p className="mt-3 text-sm text-slate-500">Loading partnerships...</p>
-          </div>
+          <div className="py-16 text-center text-xs text-neutral-500">Loading partnerships...</div>
         ) : authorizations.length === 0 ? (
-          <div className="bg-white rounded-xl border border-dashed border-slate-300 py-16 text-center px-4">
-            <FaHandshake className="mx-auto text-4xl text-slate-300 mb-3" />
-            <h3 className="text-lg font-semibold text-slate-800">No partnerships found</h3>
-            <p className="text-sm text-slate-500 max-w-md mx-auto mt-1">
-              No seller partnerships match your current filter. Accepted resale requests will appear here.
+          <div className="bg-white rounded-lg border border-dashed border-neutral-300 py-16 text-center px-4">
+            <Handshake size={32} className="mx-auto text-neutral-300 mb-2" />
+            <h3 className="text-sm font-semibold text-neutral-800">No seller partnerships</h3>
+            <p className="text-xs text-neutral-500 max-w-md mx-auto mt-1 mb-4">
+              {activeOnly
+                ? "No active partnerships found. Uncheck the active filter to view historical records."
+                : "No partnerships created yet. Approve incoming resale proposals to grant seller rights."}
             </p>
+            <Link
+              href="/supplier/resale-requests"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-neutral-900 text-white text-xs font-medium rounded-md hover:bg-neutral-800 transition-colors"
+            >
+              Review Incoming Requests
+            </Link>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {authorizations.map((auth) => (
               <div
                 key={auth.id}
-                className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm hover:shadow-md transition space-y-4 flex flex-col justify-between"
+                className="bg-white rounded-lg border border-neutral-200 p-4 space-y-3 flex flex-col justify-between hover:border-neutral-300 transition-colors"
               >
-                <div className="flex items-start gap-4">
+                <div className="flex items-start gap-3">
                   <img
                     src={resolveImage(auth.supplierProductImage)}
                     alt={auth.supplierProductName || auth.supplierProductId}
-                    className="w-16 h-16 object-cover rounded-lg border border-slate-200 bg-slate-50"
+                    className="w-14 h-14 object-cover rounded border border-neutral-200 bg-neutral-50 shrink-0"
                     onError={(e) => {
                       (e.target as HTMLImageElement).src = FALLBACK_IMAGE;
                     }}
                   />
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between">
-                      <h3 className="font-semibold text-slate-900 truncate">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="font-medium text-xs text-neutral-900 truncate">
                         {auth.supplierProductName || auth.supplierProductId}
                       </h3>
                       {auth.active ? (
-                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
-                          <FaCheckCircle className="text-xs" /> Active
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-neutral-900 bg-neutral-100 border border-neutral-200 px-2 py-0.5 rounded">
+                          <CheckCircle2 size={10} /> Active
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full">
-                          <FaBan className="text-xs" /> Revoked
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-neutral-500 bg-neutral-100 border border-neutral-200 px-2 py-0.5 rounded">
+                          <Ban size={10} /> Revoked
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-slate-500 font-mono mt-0.5">ID: {auth.supplierProductId}</p>
-                    <p className="text-xs text-slate-700 mt-1">
-                      Authorized Seller:{" "}
-                      <strong className="text-indigo-600">{auth.sellerDisplayName || "Seller"}</strong>
+                    <p className="text-[11px] text-neutral-400 font-mono mt-0.5">SKU ID: {auth.supplierProductId}</p>
+                    <p className="text-xs text-neutral-600 mt-1">
+                      Authorized Seller: <strong className="text-neutral-800">{auth.sellerDisplayName || auth.sellerEmail || "Seller"}</strong>
                     </p>
-                    <p className="text-xs text-slate-400 mt-0.5">
-                      Granted on: {new Date(auth.grantedAt).toLocaleDateString()}
+                    <p className="text-[11px] text-neutral-400 mt-0.5">
+                      Granted: {new Date(auth.grantedAt).toLocaleDateString()}
                     </p>
                   </div>
                 </div>
 
                 {!auth.active && (
-                  <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-800 space-y-1">
-                    <div className="flex items-center justify-between">
-                      <strong>Revoked on:</strong>
-                      <span>{auth.revokedAt ? new Date(auth.revokedAt).toLocaleDateString() : "—"}</span>
-                    </div>
+                  <div className="p-2.5 bg-neutral-50 border border-neutral-200 rounded text-xs text-neutral-700">
                     <p>
-                      <strong>Reason:</strong> {auth.revokeReason || "No explanation provided"}
+                      <strong>Revoked on:</strong> {auth.revokedAt ? new Date(auth.revokedAt).toLocaleDateString() : "N/A"}
                     </p>
+                    {auth.revokeReason && (
+                      <p className="mt-0.5">
+                        <strong>Reason:</strong> {auth.revokeReason}
+                      </p>
+                    )}
                   </div>
                 )}
 
-                <div className="pt-2 border-t border-slate-100 flex items-center justify-end">
+                <div className="pt-2 border-t border-neutral-100 flex items-center justify-between">
+                  <span className="text-[11px] text-neutral-400">
+                    Auth ID: <span className="font-mono">{auth.id.slice(0, 8)}...</span>
+                  </span>
+
                   {auth.active ? (
                     <button
                       onClick={() => openRevokeModal(auth)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-rose-200 bg-rose-50 rounded-lg text-xs font-medium text-rose-700 hover:bg-rose-100 transition"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 border border-neutral-300 text-xs font-medium text-neutral-700 rounded hover:bg-neutral-100 transition-colors"
                     >
-                      <FaBan /> Revoke Authorization
+                      <Ban size={13} /> Revoke Authorization
                     </button>
                   ) : (
-                    <span className="text-xs text-slate-400 italic">Partnership inactive</span>
+                    <span className="text-xs text-neutral-400 italic">Terminated</span>
                   )}
                 </div>
               </div>
             ))}
           </div>
         )}
-      </div>
 
-      {/* Revoke Modal */}
-      {selectedAuth && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
-            <h3 className="text-lg font-bold text-slate-900">Revoke Resale Authorization</h3>
-            <p className="text-xs text-slate-500">
-              Revoking authorization will immediately deactivate any storefront listings created by{" "}
-              <strong>{selectedAuth.sellerDisplayName || "the seller"}</strong> for this product. Existing orders
-              will remain intact.
-            </p>
-
-            <form onSubmit={handleRevoke} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                  Reason for Revocation * (Mandatory)
-                </label>
-                <textarea
-                  rows={4}
-                  required
-                  value={revokeReason}
-                  onChange={(e) => setRevokeReason(e.target.value)}
-                  placeholder="Explain why this resale authorization is being revoked (e.g. breach of commercial terms, end of partnership)..."
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
+        {/* Revoke Modal */}
+        {selectedAuth && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
+            <div className="bg-white rounded-lg border border-neutral-200 shadow-lg max-w-md w-full p-5 space-y-4">
+              <div className="border-b border-neutral-100 pb-2">
+                <div className="flex items-center gap-2 text-neutral-900 mb-1">
+                  <AlertTriangle size={18} />
+                  <h3 className="text-sm font-semibold">Revoke Resale Authorization</h3>
+                </div>
+                <p className="text-xs text-neutral-500">
+                  This will immediately deactivate the seller&apos;s storefront listing for &quot;
+                  {selectedAuth.supplierProductName || selectedAuth.supplierProductId}&quot;.
+                </p>
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setSelectedAuth(null)}
-                  disabled={revoking}
-                  className="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={revoking}
-                  className="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium rounded-lg shadow-sm transition"
-                >
-                  {revoking ? "Revoking..." : "Confirm Revocation"}
-                </button>
-              </div>
-            </form>
+              <form onSubmit={handleRevoke} className="space-y-3">
+                <div>
+                  <label className="block text-xs font-medium text-neutral-700 mb-1">
+                    Revocation Reason <span className="text-rose-600">*</span>
+                  </label>
+                  <textarea
+                    rows={3}
+                    required
+                    value={revokeReason}
+                    onChange={(e) => setRevokeReason(e.target.value)}
+                    placeholder="e.g. Discontinued production, supply contract expired, or pricing realignment"
+                    className="w-full text-xs rounded border border-neutral-300 p-2 text-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900"
+                  />
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-neutral-100">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedAuth(null)}
+                    disabled={revoking}
+                    className="px-3 py-1.5 rounded border border-neutral-300 text-xs font-medium text-neutral-700 hover:bg-neutral-50 transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={revoking}
+                    className="px-3 py-1.5 rounded bg-neutral-900 text-white text-xs font-medium hover:bg-neutral-800 transition-colors disabled:opacity-50"
+                  >
+                    {revoking ? "Revoking..." : "Confirm Revocation"}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }
