@@ -3,22 +3,22 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import AgentConsole from "@/components/ai/AgentConsole";
 import {
-  CheckCircle2,
-  TrendingUp,
-  Clock,
-  AlertTriangle,
   Truck,
   RotateCw,
-  MapPin,
-  ClipboardList,
-  BarChart2,
+  Search,
+  CheckCircle2,
+  Clock,
+  AlertTriangle,
+  ArrowRight,
   PackageCheck,
-  ChevronRight,
+  MapPin,
+  Check,
 } from "lucide-react";
 import { getUser } from "@/lib/auth";
 import { useShipperSocket } from "@/hooks/useShipperSocket";
-import RoleAssistantLauncher from "@/components/management/RoleAssistantLauncher";
+import toast from "react-hot-toast";
 
 interface PerformanceStats {
   completedDeliveries: number;
@@ -28,66 +28,35 @@ interface PerformanceStats {
   lateDeliveries: number;
 }
 
-interface OrderTracking {
-  orderId: number;
-  orderNumber: string;
-  orderStatus: string;
-  expectedDeliveryAt: string | null;
-  pickedUpAt: string | null;
-  deliveredAt: string | null;
-}
-
 interface AssignedOrderItem {
   orderId: number;
   orderNumber: string;
   orderStatus: string;
   shipperUserId: string | null;
+  customerName?: string;
+  customerPhone?: string;
+  shippingAddress?: string;
   expectedDeliveryAt: string | null;
   pickedUpAt: string | null;
   deliveredAt: string | null;
   failedAt: string | null;
 }
 
-function StatCard({
-  label,
-  value,
-  icon: Icon,
-  color,
-  suffix = "",
-}: {
-  label: string;
-  value: number | string;
-  icon: React.ComponentType<{ size?: number; strokeWidth?: number; className?: string }>;
-  color: "blue" | "green" | "amber" | "red" | "cyan";
-  suffix?: string;
-}) {
-  return (
-    <div className={`sh-stat-card ${color}`}>
-      <div className={`sh-stat-icon ${color}`}>
-        <Icon size={18} strokeWidth={1.75} />
-      </div>
-      <div>
-        <div className="sh-stat-value">
-          {value}
-          {suffix}
-        </div>
-        <div className="sh-stat-label">{label}</div>
-      </div>
-    </div>
-  );
-}
-
 export default function ShipperDashboardPage() {
   const router = useRouter();
-  const token = getUser();
   const user = getUser();
-  const [stats, setStats] = useState<PerformanceStats | null>(null);
-  const [activeOrder, setActiveOrder] = useState<OrderTracking | null>(null);
-  const [loading, setLoading] = useState(true);
   const shipperUserId = user?.id as string | undefined;
 
+  const [stats, setStats] = useState<PerformanceStats | null>(null);
+  const [activeOrders, setActiveOrders] = useState<AssignedOrderItem[]>([]);
+  const [availableOrders, setAvailableOrders] = useState<AssignedOrderItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searching, setSearching] = useState(false);
+  const [claimingId, setClaimingId] = useState<number | null>(null);
+
   const fetchStats = useCallback(async () => {
-    if (!token || !shipperUserId) return;
+    if (!user || !shipperUserId) return;
     try {
       const from = new Date();
       from.setDate(from.getDate() - 30);
@@ -96,63 +65,76 @@ export default function ShipperDashboardPage() {
         to: new Date().toISOString().slice(0, 19),
       });
       const res = await fetch(
-        `/api/v1/shipper/shippers/${shipperUserId}/performance?${params.toString()}`,
-        { headers: {} }
+        `/api/v1/shipper/shippers/${shipperUserId}/performance?${params.toString()}`
       );
       const data = await res.json();
       if (res.ok && data?.data) setStats(data.data);
     } catch {
-      /* silent */
+      // silent
     }
-  }, [shipperUserId, token]);
+  }, [shipperUserId, user]);
 
-  const fetchActiveOrder = useCallback(async () => {
-    if (!token) return;
+  const fetchOrders = useCallback(async () => {
+    if (!user) return;
     try {
-      const res = await fetch(`/api/v1/shipper/orders?activeOnly=true&limit=1`, {
-        headers: {},
-      });
-      const data = await res.json();
-      if (!res.ok) return;
-      const first: AssignedOrderItem | undefined = Array.isArray(data?.data) ? data.data[0] : undefined;
-      if (!first) {
-        setActiveOrder(null);
-        return;
-      }
-      setActiveOrder({
-        orderId: first.orderId,
-        orderNumber: first.orderNumber,
-        orderStatus: first.orderStatus,
-        expectedDeliveryAt: first.expectedDeliveryAt,
-        pickedUpAt: first.pickedUpAt,
-        deliveredAt: first.deliveredAt,
-      });
-    } catch {
-      /* silent */
-    }
-  }, [token]);
+      const [assignedRes, availRes] = await Promise.all([
+        fetch(`/api/v1/shipper/orders?activeOnly=true&limit=10`),
+        fetch(`/api/v1/shipper/orders/available?limit=5`),
+      ]);
+      const assignedData = await assignedRes.json();
+      const availData = await availRes.json();
 
-  const load = useCallback(async () => {
+      if (assignedRes.ok && Array.isArray(assignedData?.data)) {
+        setActiveOrders(assignedData.data);
+      }
+      if (availRes.ok && Array.isArray(availData?.data)) {
+        setAvailableOrders(availData.data);
+      }
+    } catch {
+      // silent
+    }
+  }, [user]);
+
+  const loadAll = useCallback(async () => {
     if (!user) {
       router.replace("/login?returnTo=/shipper/dashboard");
       return;
     }
     setLoading(true);
-    await Promise.all([fetchStats(), fetchActiveOrder()]);
+    await Promise.all([fetchStats(), fetchOrders()]);
     setLoading(false);
-  }, [user, router, fetchStats, fetchActiveOrder]);
+  }, [user, router, fetchStats, fetchOrders]);
 
   useEffect(() => {
-    queueMicrotask(() => {
-      void load();
-    });
-  }, [load]);
+    void loadAll();
+  }, [loadAll]);
 
-  // Real-time: re-fetch silently whenever an order-status event arrives
+  // Real-time updates via WebSocket
   const { connected } = useShipperSocket(shipperUserId, () => {
     void fetchStats();
-    void fetchActiveOrder();
+    void fetchOrders();
   });
+
+  const handleClaim = async (orderId: number) => {
+    setClaimingId(orderId);
+    try {
+      const res = await fetch(`/api/v1/shipper/orders/${orderId}/claim`, { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.message || "Failed to claim order");
+      toast.success("Order claimed! Added to your active deliveries.");
+      await fetchOrders();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to claim");
+    } finally {
+      setClaimingId(null);
+    }
+  };
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!searchQuery.trim()) return;
+    router.push(`/shipper/orders?q=${encodeURIComponent(searchQuery.trim())}`);
+  };
 
   const fmtTime = (iso: string | null) => {
     if (!iso) return "—";
@@ -166,194 +148,251 @@ export default function ShipperDashboardPage() {
 
   return (
     <>
+      {/* Top Header */}
       <div className="sh-topbar">
         <div className="sh-topbar-title">
-          <h1>Delivery Overview</h1>
+          <h1>Shipper Operations</h1>
         </div>
         <div className="sh-topbar-actions">
-          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, marginRight: 8 }}>
             <span
-              className={connected ? "sh-live-dot" : undefined}
-              style={
-                !connected
-                  ? { width: 8, height: 8, borderRadius: "50%", background: "#ef4444", display: "inline-block" }
-                  : {}
-              }
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: "50%",
+                background: connected ? "#16a34a" : "#dc2626",
+                display: "inline-block",
+              }}
             />
-            <span style={{ fontSize: 12, color: connected ? "#34d399" : "#f87171", fontWeight: 500 }}>
-              {connected ? "Live Dispatch" : "Offline"}
+            <span style={{ fontSize: 12, color: connected ? "#16a34a" : "#dc2626", fontWeight: 600 }}>
+              {connected ? "Connected" : "Offline"}
             </span>
           </div>
-          <button className="sh-btn sh-btn-secondary sh-btn-sm" onClick={() => void load()}>
+          <button className="sh-btn sh-btn-secondary sh-btn-sm" onClick={() => void loadAll()} title="Refresh data">
             <RotateCw size={14} strokeWidth={1.75} />
             <span>Refresh</span>
           </button>
-          <Link href="/shipper/orders" className="sh-btn sh-btn-primary sh-btn-sm">
-            <Truck size={14} strokeWidth={1.75} />
-            <span>View Orders</span>
-          </Link>
         </div>
       </div>
 
       <div className="sh-content">
         <div className="sh-section-gap">
-          {loading ? (
-            <div className="sh-stats-grid">
-              {[...Array(5)].map((_, i) => (
-                <div key={i} className="sh-stat-card" style={{ height: 100 }}>
-                  <div className="sh-skeleton" style={{ height: 36, width: 36, borderRadius: 5 }} />
-                  <div style={{ display: "flex", flexDirection: "column", gap: 8, flex: 1 }}>
-                    <div className="sh-skeleton" style={{ height: 24, width: 70 }} />
-                    <div className="sh-skeleton" style={{ height: 12, width: 110 }} />
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="sh-stats-grid">
-              <StatCard
-                label="Completed (30d)"
-                value={stats?.completedDeliveries ?? 0}
-                icon={CheckCircle2}
-                color="green"
+          {/* Quick Lookup Bar */}
+          <div className="sh-card" style={{ padding: "14px 18px" }}>
+            <form onSubmit={handleSearchSubmit} style={{ display: "flex", gap: 10, alignItems: "center" }}>
+              <Search size={16} strokeWidth={2} style={{ color: "#737373", flexShrink: 0 }} />
+              <input
+                type="text"
+                className="sh-input"
+                placeholder="Find delivery by Order # or Order ID (e.g. ORD-101 or 42)..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                style={{ flex: 1, border: "none", background: "transparent", padding: 0, boxShadow: "none" }}
               />
-              <StatCard
-                label="Success Rate"
-                value={stats?.successRatePercent?.toFixed(1) ?? "0.0"}
-                icon={TrendingUp}
-                color="blue"
-                suffix="%"
-              />
-              <StatCard
-                label="Avg Delivery Time"
-                value={stats?.averageDeliveryMinutes?.toFixed(0) ?? "0"}
-                icon={Clock}
-                color="cyan"
-                suffix=" min"
-              />
-              <StatCard
-                label="Late Deliveries (30d)"
-                value={stats?.lateDeliveries ?? 0}
-                icon={AlertTriangle}
-                color="amber"
-              />
-              <StatCard
-                label="Failed Deliveries"
-                value={stats?.failedDeliveries ?? 0}
-                icon={Truck}
-                color="red"
-              />
-            </div>
-          )}
+              <button type="submit" className="sh-btn sh-btn-primary sh-btn-sm" disabled={!searchQuery.trim()}>
+                Find Order
+              </button>
+            </form>
+          </div>
 
-          {/* Active Order Card */}
-          <div className="sh-card">
-            <div className="sh-card-header">
-              <div>
-                <h2 className="sh-card-title">Active Delivery</h2>
+          {/* 30-Day Operational Metrics (Minimalist Table/Grid) */}
+          <div className="sh-card" style={{ padding: 0 }}>
+            <div style={{ padding: "12px 18px", borderBottom: "1px solid var(--sh-border)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <span style={{ fontSize: 13, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "#525252" }}>
+                30-Day Performance Summary
+              </span>
+              <span style={{ fontSize: 12, color: "#737373" }}>Rolling 30 days</span>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", borderBottom: "1px solid var(--sh-border)" }}>
+              <div style={{ padding: "14px 18px", borderRight: "1px solid var(--sh-border)" }}>
+                <div style={{ fontSize: 11, color: "#737373", textTransform: "uppercase", fontWeight: 600 }}>Completed Deliveries</div>
+                <div style={{ fontSize: 24, fontWeight: 700, color: "#171717", marginTop: 4 }}>
+                  {stats?.completedDeliveries ?? 0}
+                </div>
               </div>
-              <Link href="/shipper/orders" className="sh-btn sh-btn-secondary sh-btn-sm">
-                <span>All Orders</span>
-                <ChevronRight size={14} strokeWidth={1.75} />
+              <div style={{ padding: "14px 18px", borderRight: "1px solid var(--sh-border)" }}>
+                <div style={{ fontSize: 11, color: "#737373", textTransform: "uppercase", fontWeight: 600 }}>Success Rate</div>
+                <div style={{ fontSize: 24, fontWeight: 700, color: "#16a34a", marginTop: 4 }}>
+                  {stats?.successRatePercent != null ? `${stats.successRatePercent}%` : "—"}
+                </div>
+              </div>
+              <div style={{ padding: "14px 18px", borderRight: "1px solid var(--sh-border)" }}>
+                <div style={{ fontSize: 11, color: "#737373", textTransform: "uppercase", fontWeight: 600 }}>Avg Delivery Time</div>
+                <div style={{ fontSize: 24, fontWeight: 700, color: "#171717", marginTop: 4 }}>
+                  {stats?.averageDeliveryMinutes ? `${Math.round(stats.averageDeliveryMinutes)} min` : "—"}
+                </div>
+              </div>
+              <div style={{ padding: "14px 18px" }}>
+                <div style={{ fontSize: 11, color: "#737373", textTransform: "uppercase", fontWeight: 600 }}>Failed / Late</div>
+                <div style={{ fontSize: 24, fontWeight: 700, color: (stats?.failedDeliveries ?? 0) > 0 ? "#dc2626" : "#171717", marginTop: 4 }}>
+                  {stats?.failedDeliveries ?? 0} <span style={{ fontSize: 13, fontWeight: 400, color: "#737373" }}>({stats?.lateDeliveries ?? 0} late)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Active Deliveries Section */}
+          <div className="sh-card" style={{ padding: 0 }}>
+            <div style={{ padding: "14px 18px", borderBottom: "1px solid var(--sh-border)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <div>
+                <h2 style={{ fontSize: 14, fontWeight: 700, color: "#171717", margin: 0 }}>Active Deliveries Requiring Action</h2>
+                <p style={{ fontSize: 12, color: "#737373", margin: "2px 0 0 0" }}>Shipments currently assigned to you for pickup or delivery</p>
+              </div>
+              <Link href="/shipper/orders" className="sh-btn sh-btn-secondary sh-btn-sm" style={{ gap: 4 }}>
+                <span>View All Orders</span>
+                <ArrowRight size={13} />
               </Link>
             </div>
-            {activeOrder ? (
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 16 }}>
-                {[
-                  { label: "Order Reference", value: activeOrder.orderNumber },
-                  {
-                    label: "Current Status",
-                    value: <span className="sh-badge sh-badge-blue">{activeOrder.orderStatus}</span>,
-                  },
-                  { label: "Picked Up Timestamp", value: fmtTime(activeOrder.pickedUpAt) },
-                  { label: "Expected Delivery", value: fmtTime(activeOrder.expectedDeliveryAt) },
-                ].map((item) => (
-                  <div key={item.label} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                    <span style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.05em", color: "#737373" }}>
-                      {item.label}
-                    </span>
-                    <span style={{ fontSize: 14, fontWeight: 600, color: "#171717" }}>{item.value}</span>
-                  </div>
-                ))}
+
+            {loading ? (
+              <div style={{ padding: "30px", textAlign: "center", color: "#737373", fontSize: 13 }}>Loading active shipments...</div>
+            ) : activeOrders.length === 0 ? (
+              <div style={{ padding: "36px 18px", textAlign: "center", color: "#737373" }}>
+                <PackageCheck size={32} strokeWidth={1.5} style={{ margin: "0 auto 8px auto", color: "#a3a3a3" }} />
+                <div style={{ fontWeight: 600, fontSize: 14, color: "#171717" }}>No active deliveries assigned</div>
+                <p style={{ fontSize: 12, marginTop: 4 }}>You have no pending deliveries in progress. Check available orders below to claim new deliveries.</p>
               </div>
             ) : (
-              <div
-                style={{
-                  textAlign: "center",
-                  padding: "40px 16px",
-                  color: "#737373",
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  gap: 12,
-                }}
-              >
-                <div
-                  style={{
-                    width: 44,
-                    height: 44,
-                    borderRadius: 5,
-                    background: "rgba(255,255,255,0.04)",
-                    border: "1px solid var(--sh-border)",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    color: "#737373",
-                  }}
-                >
-                  <PackageCheck size={22} strokeWidth={1.5} />
-                </div>
-                <div>
-                  <p style={{ fontWeight: 500, color: "#d4d4d4", fontSize: 14, margin: 0 }}>No active order assigned</p>
-                  <p style={{ fontSize: 13, color: "#737373", margin: "4px 0 0" }}>
-                    Review pending dispatches in your orders queue to accept a delivery.
-                  </p>
-                </div>
-                <Link href="/shipper/orders" className="sh-btn sh-btn-primary sh-btn-sm" style={{ marginTop: 4 }}>
-                  <Truck size={14} strokeWidth={1.75} />
-                  <span>View Pending Orders</span>
-                </Link>
+              <div style={{ overflowX: "auto" }}>
+                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, textAlign: "left" }}>
+                  <thead>
+                    <tr style={{ borderBottom: "1px solid var(--sh-border)", background: "#fbfbfb", color: "#737373", fontSize: 11, textTransform: "uppercase" }}>
+                      <th style={{ padding: "10px 18px" }}>Order</th>
+                      <th style={{ padding: "10px 18px" }}>Customer & Destination</th>
+                      <th style={{ padding: "10px 18px" }}>Expected Delivery</th>
+                      <th style={{ padding: "10px 18px" }}>Status</th>
+                      <th style={{ padding: "10px 18px", textAlign: "right" }}>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {activeOrders.map((o) => (
+                      <tr key={o.orderId} style={{ borderBottom: "1px solid var(--sh-border)" }}>
+                        <td style={{ padding: "12px 18px", verticalAlign: "top" }}>
+                          <span style={{ fontWeight: 700, color: "#171717" }}>{o.orderNumber}</span>
+                          <div style={{ fontSize: 11, color: "#737373" }}>#{o.orderId}</div>
+                        </td>
+                        <td style={{ padding: "12px 18px", verticalAlign: "top" }}>
+                          <div style={{ fontWeight: 600, color: "#171717" }}>{o.customerName || "Customer"}</div>
+                          {o.customerPhone && (
+                            <div style={{ fontSize: 12, color: "#737373" }}>Tel: {o.customerPhone}</div>
+                          )}
+                          <div style={{ fontSize: 12, color: "#525252", marginTop: 2 }}>{o.shippingAddress || "Address on file"}</div>
+                        </td>
+                        <td style={{ padding: "12px 18px", verticalAlign: "top" }}>
+                          <div style={{ fontSize: 12, color: "#171717" }}>{fmtTime(o.expectedDeliveryAt)}</div>
+                          {o.pickedUpAt && (
+                            <div style={{ fontSize: 11, color: "#16a34a" }}>Picked up: {fmtTime(o.pickedUpAt)}</div>
+                          )}
+                        </td>
+                        <td style={{ padding: "12px 18px", verticalAlign: "top" }}>
+                          <span
+                            style={{
+                              display: "inline-block",
+                              padding: "2px 8px",
+                              borderRadius: 4,
+                              fontSize: 11,
+                              fontWeight: 600,
+                              textTransform: "uppercase",
+                              background: o.orderStatus === "processing" ? "#fef3c7" : "#f5f5f4",
+                              color: o.orderStatus === "processing" ? "#92400e" : "#525252",
+                            }}
+                          >
+                            {o.orderStatus}
+                          </span>
+                        </td>
+                        <td style={{ padding: "12px 18px", textAlign: "right", verticalAlign: "top" }}>
+                          <Link
+                            href={`/shipper/orders?q=${encodeURIComponent(o.orderNumber)}`}
+                            className="sh-btn sh-btn-secondary sh-btn-sm"
+                            style={{ fontWeight: 600 }}
+                          >
+                            Manage Delivery
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             )}
           </div>
 
-          {/* Quick Actions */}
-          <div className="sh-card">
-            <div className="sh-card-header">
+          {/* Available Deliveries Ready for Pickup */}
+          <div className="sh-card" style={{ padding: 0 }}>
+            <div style={{ padding: "14px 18px", borderBottom: "1px solid var(--sh-border)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <div>
-                <h2 className="sh-card-title">Quick Actions</h2>
+                <h2 style={{ fontSize: 14, fontWeight: 700, color: "#171717", margin: 0 }}>Available Orders Ready for Delivery</h2>
+                <p style={{ fontSize: 12, color: "#737373", margin: "2px 0 0 0" }}>Orders waiting for fulfillment that you can claim and deliver</p>
               </div>
             </div>
-            <div className="sh-quick-actions">
-              <Link href="/shipper/tracking" className="sh-quick-action-btn">
-                <span className="sh-quick-action-icon">
-                  <MapPin size={20} strokeWidth={1.75} />
-                </span>
-                <span>Update Location</span>
-              </Link>
-              <Link href="/shipper/orders" className="sh-quick-action-btn">
-                <span className="sh-quick-action-icon">
-                  <ClipboardList size={20} strokeWidth={1.75} />
-                </span>
-                <span>Update Order Status</span>
-              </Link>
-              <Link href="/shipper/issues" className="sh-quick-action-btn">
-                <span className="sh-quick-action-icon">
-                  <AlertTriangle size={20} strokeWidth={1.75} />
-                </span>
-                <span>Report Delivery Issue</span>
-              </Link>
-              <Link href="/shipper/performance" className="sh-quick-action-btn">
-                <span className="sh-quick-action-icon">
-                  <BarChart2 size={20} strokeWidth={1.75} />
-                </span>
-                <span>View Analytics</span>
-              </Link>
-            </div>
+
+            {loading ? (
+              <div style={{ padding: "30px", textAlign: "center", color: "#737373", fontSize: 13 }}>Checking available orders...</div>
+            ) : availableOrders.length === 0 ? (
+              <div style={{ padding: "28px 18px", textAlign: "center", color: "#737373", fontSize: 13 }}>
+                No unassigned orders ready for pickup at this moment.
+              </div>
+            ) : (
+              <div style={{ overflowX: "auto" }}>
+                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, textAlign: "left" }}>
+                  <thead>
+                    <tr style={{ borderBottom: "1px solid var(--sh-border)", background: "#fbfbfb", color: "#737373", fontSize: 11, textTransform: "uppercase" }}>
+                      <th style={{ padding: "10px 18px" }}>Order</th>
+                      <th style={{ padding: "10px 18px" }}>Customer & Destination</th>
+                      <th style={{ padding: "10px 18px" }}>Status</th>
+                      <th style={{ padding: "10px 18px", textAlign: "right" }}>Claim</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {availableOrders.map((o) => (
+                      <tr key={o.orderId} style={{ borderBottom: "1px solid var(--sh-border)" }}>
+                        <td style={{ padding: "12px 18px", verticalAlign: "top" }}>
+                          <span style={{ fontWeight: 700, color: "#171717" }}>{o.orderNumber}</span>
+                          <div style={{ fontSize: 11, color: "#737373" }}>#{o.orderId}</div>
+                        </td>
+                        <td style={{ padding: "12px 18px", verticalAlign: "top" }}>
+                          <div style={{ fontWeight: 600, color: "#171717" }}>{o.customerName || "Customer"}</div>
+                          <div style={{ fontSize: 12, color: "#525252" }}>{o.shippingAddress || "Delivery address on file"}</div>
+                        </td>
+                        <td style={{ padding: "12px 18px", verticalAlign: "top" }}>
+                          <span style={{ display: "inline-block", padding: "2px 8px", borderRadius: 4, fontSize: 11, fontWeight: 600, background: "#f5f5f4", color: "#525252", textTransform: "uppercase" }}>
+                            {o.orderStatus}
+                          </span>
+                        </td>
+                        <td style={{ padding: "12px 18px", textAlign: "right", verticalAlign: "top" }}>
+                          <button
+                            type="button"
+                            className="sh-btn sh-btn-primary sh-btn-sm"
+                            disabled={claimingId === o.orderId}
+                            onClick={() => void handleClaim(o.orderId)}
+                            style={{ fontWeight: 600 }}
+                          >
+                            <Check size={13} style={{ marginRight: 4 }} />
+                            {claimingId === o.orderId ? "Claiming..." : "Claim Delivery"}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          {/* AI Agent Operations Workspace */}
+          <div style={{ marginTop: "32px" }}>
+            <AgentConsole
+              role="SHIPPER"
+              presetGoals={[
+                "Show my assigned delivery orders for today",
+                "Check available unassigned deliveries ready for pickup",
+                "View my on-time delivery performance metrics",
+                "Report a delivery issue with a customer order"
+              ]}
+            />
           </div>
         </div>
       </div>
-      <RoleAssistantLauncher role="shipper" />
     </>
   );
 }
