@@ -3,7 +3,7 @@ package com.example.shop.modules.seller.review.controller;
 import com.example.shop.common.exception.BusinessException;
 import com.example.shop.modules.product.entity.Product;
 import com.example.shop.modules.product.repository.ProductRepository;
-import com.example.shop.modules.review.dto.ProductReviewReplyDto;
+import com.example.shop.modules.review.dto.ProductReviewReplyRequestDto;
 import com.example.shop.modules.review.dto.ProductReviewSummaryDto;
 import com.example.shop.modules.review.service.ProductReviewService;
 import com.example.shop.modules.user.entity.User;
@@ -67,10 +67,10 @@ public class SellerReviewController {
             @AuthenticationPrincipal User user,
             @PathVariable String productId,
             @PathVariable String reviewId,
-            @Valid @RequestBody ProductReviewReplyDto replyDto
+            @Valid @RequestBody ProductReviewReplyRequestDto replyRequestDto
     ) {
         assertOwnsProduct(user, productId);
-        ProductReviewSummaryDto summary = reviewService.addReply(productId, reviewId, replyDto, user);
+        ProductReviewSummaryDto summary = reviewService.addReply(productId, reviewId, replyRequestDto, user);
         return ResponseEntity.ok(summary);
     }
 

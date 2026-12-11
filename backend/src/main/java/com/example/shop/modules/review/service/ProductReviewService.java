@@ -1,5 +1,6 @@
 package com.example.shop.modules.review.service;
 
+import com.example.shop.modules.review.dto.ProductReviewReplyRequestDto;
 import com.example.shop.modules.review.dto.ProductReviewRequest;
 import com.example.shop.modules.review.dto.ProductReviewSummaryDto;
 import com.example.shop.modules.review.dto.AdminProductReviewPageDto;
@@ -19,7 +20,7 @@ public interface ProductReviewService {
 
     ProductReviewSummaryDto toggleLike(String productID, String reviewID, Object principal);
 
-    ProductReviewSummaryDto addReply(String productID, String reviewID, com.example.shop.modules.review.dto.ProductReviewReplyDto replyDto, Object principal);
+    ProductReviewSummaryDto addReply(String productID, String reviewID, ProductReviewReplyRequestDto replyRequestDto, Object principal);
 
     AdminProductReviewPageDto getReviewsForAdmin(String query, int page, int size);
 

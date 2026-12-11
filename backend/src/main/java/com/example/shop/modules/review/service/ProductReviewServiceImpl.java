@@ -238,13 +238,13 @@ public class ProductReviewServiceImpl implements ProductReviewService {
     }
 
     @Override
-    public ProductReviewSummaryDto addReply(String productID, String reviewID, com.example.shop.modules.review.dto.ProductReviewReplyDto replyDto, Object principal) {
+    public ProductReviewSummaryDto addReply(String productID, String reviewID, com.example.shop.modules.review.dto.ProductReviewReplyRequestDto replyRequestDto, Object principal) {
         String normalizedProductID = validateProductAndGetId(productID);
         String normalizedReviewID = normalizeReviewID(reviewID);
         String principalAuthor = resolveAuthor(principal);
         requireAuthenticatedIdentity(principal);
 
-        if (replyDto == null || !org.springframework.util.StringUtils.hasText(replyDto.getContent())) {
+        if (replyRequestDto == null || !org.springframework.util.StringUtils.hasText(replyRequestDto.getContent())) {
             throw new BusinessException("reply content is required", HttpStatus.BAD_REQUEST);
         }
 
@@ -259,11 +259,14 @@ public class ProductReviewServiceImpl implements ProductReviewService {
             replies = new java.util.ArrayList<>();
         }
 
-        replyDto.setId(java.util.UUID.randomUUID().toString());
-        replyDto.setAuthor(principalAuthor);
-        replyDto.setCreatedAt(java.time.Instant.now().toString());
+        com.example.shop.modules.review.dto.ProductReviewReplyDto reply = com.example.shop.modules.review.dto.ProductReviewReplyDto.builder()
+                .id(java.util.UUID.randomUUID().toString())
+                .author(principalAuthor)
+                .content(replyRequestDto.getContent())
+                .createdAt(java.time.Instant.now().toString())
+                .build();
 
-        replies.add(replyDto);
+        replies.add(reply);
         target.setReplies(replies);
 
         persistAllReviews(normalizedProductID, allReviews);

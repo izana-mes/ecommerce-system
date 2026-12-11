@@ -3,7 +3,7 @@ package com.example.shop.modules.review.controller;
 import com.example.shop.modules.review.dto.ProductReviewRequest;
 import com.example.shop.modules.review.dto.ProductReviewSummaryDto;
 import com.example.shop.modules.review.service.ProductReviewService;
-import com.example.shop.modules.review.dto.ProductReviewReplyDto;
+import com.example.shop.modules.review.dto.ProductReviewReplyRequestDto;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -76,9 +76,9 @@ public class ProductReviewController {
     public ResponseEntity<ProductReviewSummaryDto> addReply(
             @PathVariable("productID") String productID,
             @PathVariable("reviewID") String reviewID,
-            @Valid @RequestBody ProductReviewReplyDto replyDto,
+            @Valid @RequestBody ProductReviewReplyRequestDto replyRequestDto,
             @AuthenticationPrincipal Object principal
     ) {
-        return ResponseEntity.ok(productReviewService.addReply(productID, reviewID, replyDto, principal));
+        return ResponseEntity.ok(productReviewService.addReply(productID, reviewID, replyRequestDto, principal));
     }
 }
